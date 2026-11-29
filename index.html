@@ -4466,6 +4466,62 @@ USER: "반가워요."
                 }
             }
 
+    // How the Arca export keeps its colours through Arca Live's dark theme. One owner for the rule:
+    // the renderer only places what this module returns.
+    //
+    // Arca recolours a pasted post ONCE, when the article loads (article.js, read from the live
+    // script 2026-11-30; replica + source excerpt in test-helpers/arca-dark-pass.mjs). For every
+    // element under `.article-content` it reads the COMPUTED `color` and `background-color` and
+    // compares them with the page colour (#222 in the dark theme, #000 in the black one):
+    //   1. a fully transparent background-color, or one whose contrast with the page is above 6,
+    //      makes the element a candidate — in the second case it also resets that background-color
+    //      to `initial`, which erases a light plate;
+    //   2. a candidate whose text contrast with the page is below 3 loses its inline `color` and
+    //      shows the theme's grey instead.
+    // A gradient is a background IMAGE: its computed background-color stays transparent and the pass
+    // never touches it. Measured on the designated test article through both paste routes
+    // (.report/arca-dark-theme-2026-11-30.md): unguarded dark ink turned grey on a light bubble and on
+    // a gradient plate, a solid light plate vanished, and the guard below kept dark ink on light paper.
+
+    // Keeps an element's ink. RGB 0,0,0 has contrast ≤ 6 against both page colours and a non-zero
+    // alpha is not "transparent", so the element is never a candidate; at 0.4% it is invisible. It is
+    // `!important` because a `background: … !important` shorthand in the same style resets
+    // background-color to transparent with priority, and a plain guard written after it then loses
+    // (measured: the ink turned grey anyway). Arca stores it verbatim.
+    const ARCA_INK_GUARD = 'background-color:rgba(0,0,0,0.004) !important;';
+
+    // A colour or a CSS gradient as background IMAGE paint. The pass erases a light background-colour
+    // but never an image, so a plain colour C is drawn as linear-gradient(C,C) — identical on screen.
+    function arcaImagePaint(paint) {
+        return /gradient\(/i.test(paint) ? paint : `linear-gradient(${paint},${paint})`;
+    }
+
+    // A surface the export paints itself — the log's plate, a simple-mode band or highlighter, the
+    // markdown highlight — together with the guard for the ink written on it.
+    function arcaSurfaceStyle(paint) {
+        return `background:${arcaImagePaint(paint)} !important;${ARCA_INK_GUARD}`;
+    }
+
+    // Which ink may the reader's theme recolour? A log with its own plate ('solid' / 'gradient') is
+    // a finished design: every ink on it is guarded, so it reads the same in both themes. A
+    // transparent log ('none') sits on the reader's page, whose colour is unknown here, so ink placed
+    // straight on it must STAY a candidate — the dark pass then swaps a dark colour for the theme's
+    // grey, which is the point of choosing no plate. Ink on a surface its own element paints (a
+    // bubble's fill, a highlight) is guarded either way: that surface survives the pass, so the grey
+    // would land on it.
+    // Corollary for transparent logs: an element that carries ink must not declare a translucent
+    // background-COLOUR either — that is not "transparent", so the element would stop being a
+    // candidate and keep dark ink on the dark page (the folded block's summary did). Draw such a band
+    // with arcaImagePaint instead.
+    function createArcaInkPolicy(backgroundType) {
+        const logHasPlate = backgroundType !== 'none';
+        return Object.freeze({
+            logHasPlate,
+            onOwnSurface: ARCA_INK_GUARD,
+            onLog: logHasPlate ? ARCA_INK_GUARD : ''
+        });
+    }
+
     /**
      * Log Cupcake - Markdown processing module
      * @module modules/markdown
@@ -4588,7 +4644,9 @@ USER: "반가워요."
             name: 'highlight',
             delimiter: Object.freeze({ kind: 'caret', pairSize: 1 }),
             preview: '<span class="md-highlight">$1</span>',
-            export: '<span style="background:#fff3bf;color:#000;padding:0 3px;border-radius:2px;">$1</span>'
+            // Its own surface in the Arca copy: a solid light fill is erased by Arca's dark theme
+            // and the black ink greyed with it (arca-dark-theme.js).
+            export: `<span style="${arcaSurfaceStyle('#fff3bf')}color:#000;padding:0 3px;border-radius:2px;">$1</span>`
         },
         {
             name: 'emphasis',
@@ -7801,19 +7859,19 @@ USER: "반가워요."
 
     // This module owns the markup of the bot/persona caption that goes with a single cover image.
 
-    function renderCell(cell, color, cellWidth) {
+    function renderCell(cell, color, cellWidth, inkGuard) {
         let html = `<td style="width:${cellWidth};text-align:center;vertical-align:top;padding:0 6px;border:none;">`;
-        html += `<div style="font-size:1.05em;font-weight:700;line-height:1.45;overflow-wrap:anywhere;color:${color.name} !important;">${escapeHtml(cell.name)}</div>`;
+        html += `<div style="font-size:1.05em;font-weight:700;line-height:1.45;overflow-wrap:anywhere;color:${color.name} !important;${inkGuard}">${escapeHtml(cell.name)}</div>`;
         if (cell.bio) {
-            html += `<div style="font-size:0.88em;line-height:1.55;margin-top:2px;white-space:pre-wrap;overflow-wrap:anywhere;color:${color.bio} !important;">${escapeHtml(cell.bio)}</div>`;
+            html += `<div style="font-size:0.88em;line-height:1.55;margin-top:2px;white-space:pre-wrap;overflow-wrap:anywhere;color:${color.bio} !important;${inkGuard}">${escapeHtml(cell.bio)}</div>`;
         }
         return `${html}</td>`;
     }
 
     // `colors` maps a cell role to its { name, bio } colours — the same pickers the split cards use.
-    function renderCaptionTable(model, colors) {
+    function renderCaptionTable(model, colors, inkGuard) {
         const cellWidth = model.cells.length > 1 ? '50%' : '100%';
-        const cells = model.cells.map(cell => renderCell(cell, colors[cell.role], cellWidth)).join('');
+        const cells = model.cells.map(cell => renderCell(cell, colors[cell.role], cellWidth, inkGuard)).join('');
         return '<table style="width:100%;border-collapse:collapse;border:none;border-spacing:0;" border="0" cellspacing="0" cellpadding="0">'
             + `<tr>${cells}</tr></table>`;
     }
@@ -7821,10 +7879,12 @@ USER: "반가워요."
     // The caption row that follows the cover. Inline styles only and no class attributes (the Arca
     // export carries none; smoke-display pins it). The faint neutral plate matches the split profile
     // cards, which read on any log background. Returns '' when there is nothing to caption.
-    function renderCoverCaption(model, { colors }) {
+    // `inkGuard` is the Arca export's dark-theme guard for ink on the log (arca-dark-theme.js); the
+    // preview has no such pass and leaves it empty.
+    function renderCoverCaption(model, { colors, inkGuard = '' }) {
         if (!model.show) return '';
         return '<div style="margin:10px 0 0;padding:12px 8px;border-radius:14px;background:rgba(128,128,128,0.08);text-align:center;line-height:1.5;">'
-            + `${renderCaptionTable(model, colors)}</div>`;
+            + `${renderCaptionTable(model, colors, inkGuard)}</div>`;
     }
 
     // ========== Added vintage theme speech bubble wave background ==========
@@ -9400,14 +9460,19 @@ USER: "반가워요."
                 const borderRadius = document.getElementById('style-radius').value;
                 const arcaWidth = document.getElementById('style-arca-width').value || '80';
 
-                // background settings
-                let bgStyle = `background:${bgColor} !important;`;
+                // background settings. The plate is always drawn as an image and its ink guarded, or
+                // Arca's dark theme erases a light plate / greys its ink (arca-dark-theme.js).
+                const ink = createArcaInkPolicy(bgType);
+                // Thought and communication bubbles paint no fill, so their ink sits on the log: guarded
+                // on a plate, and on a transparent log the declaration they always carried.
+                const unfilledBubble = ink.onLog || 'background-color:transparent !important;';
+                let bgStyle = arcaSurfaceStyle(bgColor);
                 let bubbleBgColor = bgColor; // For speech bubble background (used in transparent style)
                 if (bgType === 'gradient') {
                     const start = document.getElementById('gradient-start').value;
                     const end = document.getElementById('gradient-end').value;
                     const angle = document.getElementById('gradient-angle').value;
-                    bgStyle = `background:linear-gradient(${angle}deg, ${start} 0%, ${end} 100%) !important;`;
+                    bgStyle = arcaSurfaceStyle(`linear-gradient(${angle}deg, ${start} 0%, ${end} 100%)`);
                     bubbleBgColor = start; // Use starting color (so it looks most similar)
                 } else if (bgType === 'none') {
                     // Declare nothing at all so the host page shows through: a pasted log then follows
@@ -9493,7 +9558,8 @@ USER: "반가워요."
                         colors: {
                             bot: { name: profileNameColor, bio: profileBioColor },
                             persona: { name: profileNamePersonaColor, bio: profileBioPersonaColor }
-                        }
+                        },
+                        inkGuard: ink.onLog
                     });
                     html += `<div style="margin:0 0 24px;text-align:center;">${coverImage}${caption}</div>`;
                 }
@@ -9503,17 +9569,21 @@ USER: "반가워요."
                 // title
                 if (title || subtitle || aiModel || promptName || translation || characterLinkModel.hasLinks) {
                     html += `<div style="text-align:center;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid rgba(128,128,128,0.3);">`;
-                    if (title) html += `<div style="font-size:1.8em;font-weight:700;margin-bottom:6px;${titleFontStyle}color:${titleColor} !important;">${escapeHtml(title)}</div>`;
-                    if (subtitle) html += `<div style="font-size:1.1em;${titleFontStyle}color:${subtitleColor} !important;">${escapeHtml(subtitle)}</div>`; const metaItems = [];
+                    if (title) html += `<div style="font-size:1.8em;font-weight:700;margin-bottom:6px;${titleFontStyle}color:${titleColor} !important;${ink.onLog}">${escapeHtml(title)}</div>`;
+                    if (subtitle) html += `<div style="font-size:1.1em;${titleFontStyle}color:${subtitleColor} !important;${ink.onLog}">${escapeHtml(subtitle)}</div>`; const metaItems = [];
                     if (aiModel) metaItems.push(`🍧 ${escapeHtml(aiModel)}`);
                     if (promptName) metaItems.push(`💝 ${escapeHtml(promptName)}`);
                     if (translation) metaItems.push(`💌 ${escapeHtml(translation)}`);
                     characterLinkModel.links.forEach(link => {
-                        metaItems.push(`<a href="${escapeHtmlAttribute(link.url)}" target="_blank" style="color:${nameUserColor};text-decoration:none;">🍭 ${escapeHtml(link.name)}</a>`);
+                        // The colour rides on an inner span: Arca rewrites every external <a> on save
+                        // (unsafelink.com, class="external") and drops its style, so a colour on the
+                        // <a> itself never reached a post (measured 2026-11-30). The watermark already
+                        // works this way.
+                        metaItems.push(`<a href="${escapeHtmlAttribute(link.url)}" target="_blank" style="text-decoration:none;"><span style="color:${nameUserColor};${ink.onLog}">🍭 ${escapeHtml(link.name)}</span></a>`);
                     });
 
                     if (metaItems.length > 0) {
-                        html += `<div style="margin-top:12px;font-size:0.85em;color:${textColor};">${metaItems.join(' &nbsp;|&nbsp; ')}</div>`;
+                        html += `<div style="margin-top:12px;font-size:0.85em;color:${textColor};${ink.onLog}">${metaItems.join(' &nbsp;|&nbsp; ')}</div>`;
                     }
                     html += `</div>`;
                 }
@@ -9528,9 +9598,9 @@ USER: "반가워요."
                         if (profileCardModel.bot.showAvatar) {
                             html += renderArcaAvatar(botAvatar, botAvatarRadius);
                         }
-                        html += `<div style="font-size:1.05em;font-weight:700;color:${profileNameColor} !important;">${escapeHtml(aiName)}</div>`;
+                        html += `<div style="font-size:1.05em;font-weight:700;color:${profileNameColor} !important;${ink.onLog}">${escapeHtml(aiName)}</div>`;
                         if (profileCardModel.bot.showBio) {
-                            html += `<div style="font-size:0.9em;line-height:1.65;white-space:pre-wrap;color:${profileBioColor} !important;">${escapeHtml(botBio)}</div>`;
+                            html += `<div style="font-size:0.9em;line-height:1.65;white-space:pre-wrap;color:${profileBioColor} !important;${ink.onLog}">${escapeHtml(botBio)}</div>`;
                         }
                         html += `</td>`;
                     }
@@ -9539,9 +9609,9 @@ USER: "반가워요."
                         if (profileCardModel.persona.showAvatar) {
                             html += renderArcaAvatar(personaAvatar, personaAvatarRadius);
                         }
-                        html += `<div style="font-size:1.05em;font-weight:700;color:${profileNamePersonaColor} !important;">${escapeHtml(userName)}</div>`;
+                        html += `<div style="font-size:1.05em;font-weight:700;color:${profileNamePersonaColor} !important;${ink.onLog}">${escapeHtml(userName)}</div>`;
                         if (profileCardModel.persona.showBio) {
-                            html += `<div style="font-size:0.9em;line-height:1.65;white-space:pre-wrap;color:${profileBioPersonaColor} !important;">${escapeHtml(personaBio)}</div>`;
+                            html += `<div style="font-size:0.9em;line-height:1.65;white-space:pre-wrap;color:${profileBioPersonaColor} !important;${ink.onLog}">${escapeHtml(personaBio)}</div>`;
                         }
                         html += `</td>`;
                     }
@@ -9562,9 +9632,9 @@ USER: "반가워요."
                         if (profile.showAvatar) {
                             html += renderArcaAvatar(char.avatarData, charAvatarRadius);
                         }
-                        html += `<div style="font-size:1.05em;font-weight:700;color:${char.nameColor} !important;word-break:break-word;overflow-wrap:anywhere;">${escapeHtml(char.name)}</div>`;
+                        html += `<div style="font-size:1.05em;font-weight:700;color:${char.nameColor} !important;word-break:break-word;overflow-wrap:anywhere;${ink.onLog}">${escapeHtml(char.name)}</div>`;
                         if (profile.showBio) {
-                            html += `<div style="font-size:0.9em;line-height:1.65;white-space:pre-wrap;color:${profileBioColor} !important;">${escapeHtml(char.bio)}</div>`;
+                            html += `<div style="font-size:0.9em;line-height:1.65;white-space:pre-wrap;color:${profileBioColor} !important;${ink.onLog}">${escapeHtml(char.bio)}</div>`;
                         }
                         html += `</td>`;
                         if (index % 2 === 1 || index === extraCharsWithProfile.length - 1) html += `</tr>`;
@@ -9610,14 +9680,16 @@ USER: "반가워요."
 
                     // Start folding blocks
                     if (blockLabel.showLabel) {
-                        html += `<div style="margin:16px 0 12px;padding:10px 20px;border-radius:10px;font-size:1.1em;font-weight:700;background:rgba(128,128,128,0.08);text-align:center;border:1px solid rgba(128,128,128,0.15);"><span style="color:${blockLabel.color}">${escapeHtml(blockLabel.title)}</span></div>`;
+                        html += `<div style="margin:16px 0 12px;padding:10px 20px;border-radius:10px;font-size:1.1em;font-weight:700;background:rgba(128,128,128,0.08);text-align:center;border:1px solid rgba(128,128,128,0.15);"><span style="color:${blockLabel.color};${ink.onLog}">${escapeHtml(blockLabel.title)}</span></div>`;
                     }
 
                     // Every copied block ships collapsed: the paste should look like what a reader gets
                     // (Arca's save strips `open` anyway), and the preview's open blocks are the
                     // author's working state, not part of the log. Owner ruling 2026-10-04.
+                    // The summary's faint band is an IMAGE: as a translucent background-colour it made
+                    // the summary keep its dark ink on a transparent log's dark page (arca-dark-theme.js).
                     if (blockLabel.fold) {
-                        html += `<details style="margin:10px 0;"><summary style="cursor:pointer;padding:8px 12px;background:rgba(128,128,128,0.1);border-radius:6px;font-weight:600;color:${blockLabel.color}"><span style="color:${blockLabel.color}">${escapeHtml(blockLabel.title)}</span></summary><div style="padding:10px 0;">`;
+                        html += `<details style="margin:10px 0;"><summary style="cursor:pointer;padding:8px 12px;background:${arcaImagePaint('rgba(128,128,128,0.1)')};border-radius:6px;font-weight:600;color:${blockLabel.color};${ink.onLog}"><span style="color:${blockLabel.color};${ink.onLog}">${escapeHtml(blockLabel.title)}</span></summary><div style="padding:10px 0;">`;
                     }
 
                     const lines = blockText.split('\n');
@@ -9631,12 +9703,12 @@ USER: "반가워요."
                     function flushNarrationArca() {
                         if (narrationBuffer.length > 0) {
                             if (simple) {
-                                html += `<div style="text-align:left;color:${textColor} !important;padding:0;margin:16px 0;${narrationStyle}">${narrationBuffer.join('<br>')}</div>`;
+                                html += `<div style="text-align:left;color:${textColor} !important;padding:0;margin:16px 0;${narrationStyle}${ink.onLog}">${narrationBuffer.join('<br>')}</div>`;
                                 narrationBuffer = [];
                                 return;
                             }
                             // Narration + short lines up and down into one div (text-based lines)
-                            html += `<div style="text-align:center;color:${textColor} !important;padding:8px 16px;margin:10px 0;box-sizing:border-box;${narrationStyle}">`;
+                            html += `<div style="text-align:center;color:${textColor} !important;padding:8px 16px;margin:10px 0;box-sizing:border-box;${narrationStyle}${ink.onLog}">`;
                             html += `<span style="color:rgba(128,128,128,0.5) !important;">──────</span><br>`;
                             html += narrationBuffer.join('<br>');
                             html += `<br><span style="color:rgba(128,128,128,0.5) !important;">──────</span>`;
@@ -9668,7 +9740,7 @@ USER: "반가워요."
                             }
 
                             html += `<div style="margin:12px 0;text-align:${align};">`;
-                            html += `<div style="font-size:0.85em;font-weight:600;color:${nameC} !important;margin-bottom:6px;">${escapeHtml(displayName)}</div>`;
+                            html += `<div style="font-size:0.85em;font-weight:600;color:${nameC} !important;margin-bottom:6px;${ink.onLog}">${escapeHtml(displayName)}</div>`;
                             html += `<div style="display:inline-block;text-align:${align};width:75%;max-width:100%;box-sizing:border-box;">`;
                             currentBubbles.forEach((bubble) => {
                                 html += bubble;
@@ -9691,11 +9763,16 @@ USER: "반가워요."
                             // No app stylesheet travels with a pasted log, so the band and the
                             // highlighter both spell themselves out inline. box-decoration-break keeps
                             // a wrapped highlight closed on its own line where the reader supports it.
+                            // A band or highlighter is a surface of its own: drawn as an image, with the
+                            // ink it carries guarded (arca-dark-theme.js). The highlighter carries the
+                            // colour itself, because on a transparent log the line's own colour may be
+                            // greyed and the grey would land on the highlighter.
                             const banded = model.backgroundMode === 'block';
-                            const band = banded ? `background:${model.background} !important;padding:10px 14px;border-radius:8px;` : 'padding:0;';
-                            html += `<div style="margin:12px 0;${band}text-align:left;color:${model.color} !important;${emphasis}">`;
+                            const band = banded ? `${arcaSurfaceStyle(model.background)}padding:10px 14px;border-radius:8px;` : 'padding:0;';
+                            const lineInk = banded ? '' : ink.onLog;
+                            html += `<div style="margin:12px 0;${band}text-align:left;color:${model.color} !important;${emphasis}${lineInk}">`;
                             html += model.backgroundMode === 'inline'
-                                ? `<span style="background:${model.background} !important;padding:2px 6px;border-radius:4px;-webkit-box-decoration-break:clone;box-decoration-break:clone;">${processMarkdownArca(model.content)}</span>`
+                                ? `<span style="${arcaSurfaceStyle(model.background)}color:${model.color} !important;padding:2px 6px;border-radius:4px;-webkit-box-decoration-break:clone;box-decoration-break:clone;">${processMarkdownArca(model.content)}</span>`
                                 : processMarkdownArca(model.content);
                             html += '</div>';
                             return;
@@ -9758,7 +9835,7 @@ USER: "반가워요."
                             html += `<div style="text-align:center;margin:20px 0;">`;
                             html += `<div style="color:rgba(128,128,128,0.5) !important;line-height:1.2;margin:6px 0;">──────</div>`;
                             html += `<div style="text-align:center;margin:6px 0;">`;
-                            html += `<span style="display:inline-block;padding:14px 28px;border-radius:50px;max-width:80%;box-sizing:border-box;text-align:center;font-style:italic;background-color:transparent !important;box-shadow:0 2px 8px rgba(0,0,0,0.1),inset 0 0 0 1000px ${creatorBgColor};color:${creatorTextColor} !important;">✨ ${processMarkdownArca(creatorContent.trim())}</span>`;
+                            html += `<span style="display:inline-block;padding:14px 28px;border-radius:50px;max-width:80%;box-sizing:border-box;text-align:center;font-style:italic;${ink.onOwnSurface}box-shadow:0 2px 8px rgba(0,0,0,0.1),inset 0 0 0 1000px ${creatorBgColor};color:${creatorTextColor} !important;">✨ ${processMarkdownArca(creatorContent.trim())}</span>`;
                             html += `</div>`;
                             html += `<div style="color:rgba(128,128,128,0.5) !important;line-height:1.2;margin:6px 0;">──────</div>`;
                             html += `</div>`;
@@ -9794,19 +9871,19 @@ USER: "반가워요."
                                 }
 
                                 const bubble = classifyBubbleContent(content);
-                                let bubbleStyle = `background-color:transparent !important;box-shadow:inset 0 0 0 1000px ${char.bgColor};color:${char.textColor} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;border:2px solid ${char.bgColor};`;
+                                let bubbleStyle = `${ink.onOwnSurface}box-shadow:inset 0 0 0 1000px ${char.bgColor};color:${char.textColor} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;border:2px solid ${char.bgColor};`;
                                 let bubbleContent = bubble.content;
 
                                 if (bubble.kind === 'communication') {
                                     bubbleContent = '📡 ' + bubble.content;
                                     const charCommColor = char.commColor || commColor;
-                                    bubbleStyle = `background-color:transparent !important;color:${charCommColor} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;border:2px solid ${charCommColor};`;
+                                    bubbleStyle = `${unfilledBubble}color:${charCommColor} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;border:2px solid ${charCommColor};`;
                                 } else if (bubble.kind === 'whisper') {
-                                    bubbleStyle = `background-color:transparent !important;box-shadow:inset 0 0 0 1000px ${char.bgColor};color:${char.textColor} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;font-size:0.9em;border:2px solid ${char.bgColor};`;
+                                    bubbleStyle = `${ink.onOwnSurface}box-shadow:inset 0 0 0 1000px ${char.bgColor};color:${char.textColor} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;font-size:0.9em;border:2px solid ${char.bgColor};`;
                                 } else if (bubble.kind === 'shout') {
-                                    bubbleStyle = `background-color:transparent !important;box-shadow:inset 0 0 0 1000px ${char.bgColor};color:${char.textColor} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;font-weight:bold;font-size:1.1em;border:2px solid ${char.bgColor};`;
+                                    bubbleStyle = `${ink.onOwnSurface}box-shadow:inset 0 0 0 1000px ${char.bgColor};color:${char.textColor} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;font-weight:bold;font-size:1.1em;border:2px solid ${char.bgColor};`;
                                 } else if (bubble.kind === 'thought' || bubble.kind === 'plain') {
-                                    bubbleStyle = `background-color:transparent !important;color:${char.thoughtColor} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;font-style:italic;border:1px dashed ${char.thoughtColor};`;
+                                    bubbleStyle = `${unfilledBubble}color:${char.thoughtColor} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;font-style:italic;border:1px dashed ${char.thoughtColor};`;
                                 }
 
                                 currentBubbles.push(`<div style="${bubbleStyle}">${processMarkdownArca(bubbleContent)}</div>`);
@@ -9825,7 +9902,7 @@ USER: "반가워요."
                             const unconfiguredBubble = classifyBubbleContent(content);
                             // Preserve the exporter's legacy neutral treatment: only dialogue removes wrappers here.
                             const bubbleContent = unconfiguredBubble.kind === 'dialogue' ? unconfiguredBubble.content : content;
-                            const bubbleStyle = `background-color:transparent !important;box-shadow:inset 0 0 0 1000px ${aiBgColor};color:${aiTextColor} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;border:2px solid ${aiBgColor};text-align:left;`;
+                            const bubbleStyle = `${ink.onOwnSurface}box-shadow:inset 0 0 0 1000px ${aiBgColor};color:${aiTextColor} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;border:2px solid ${aiBgColor};text-align:left;`;
                             currentBubbles.push(`<div style="${bubbleStyle}">${processMarkdownArca(bubbleContent)}</div>`);
                             lastWasNarrationArca = false;
                             return;
@@ -9848,20 +9925,20 @@ USER: "반가워요."
 
                             const marginDir = currentSpeakerType === 'USER' ? 'margin-left:auto;' : '';
                             const bubble = classifyBubbleContent(content);
-                            let bubbleStyle = `background-color:transparent !important;box-shadow:inset 0 0 0 1000px ${bgC};color:${txtC} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;border:2px solid ${bgC};text-align:left;${marginDir}`;
+                            let bubbleStyle = `${ink.onOwnSurface}box-shadow:inset 0 0 0 1000px ${bgC};color:${txtC} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;border:2px solid ${bgC};text-align:left;${marginDir}`;
                             let bubbleContent = bubble.content;
 
                             if (bubble.kind === 'communication') {
                                 bubbleContent = '📡 ' + bubble.content;
                                 const currentCommColor = isAI ? commAiColor : commUserColor;
-                                bubbleStyle = `background-color:transparent !important;color:${currentCommColor} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;border:2px solid ${currentCommColor};text-align:left;${marginDir}`;
+                                bubbleStyle = `${unfilledBubble}color:${currentCommColor} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;border:2px solid ${currentCommColor};text-align:left;${marginDir}`;
                             } else if (bubble.kind === 'whisper') {
-                                bubbleStyle = `background-color:transparent !important;box-shadow:inset 0 0 0 1000px ${bgC};color:${txtC} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;font-size:0.9em;border:2px solid ${bgC};text-align:left;${marginDir}`;
+                                bubbleStyle = `${ink.onOwnSurface}box-shadow:inset 0 0 0 1000px ${bgC};color:${txtC} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;font-size:0.9em;border:2px solid ${bgC};text-align:left;${marginDir}`;
                             } else if (bubble.kind === 'shout') {
-                                bubbleStyle = `background-color:transparent !important;box-shadow:inset 0 0 0 1000px ${bgC};color:${txtC} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;font-weight:bold;font-size:1.1em;border:2px solid ${bgC};text-align:left;${marginDir}`;
+                                bubbleStyle = `${ink.onOwnSurface}box-shadow:inset 0 0 0 1000px ${bgC};color:${txtC} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;font-weight:bold;font-size:1.1em;border:2px solid ${bgC};text-align:left;${marginDir}`;
                             } else if (bubble.kind === 'thought' || bubble.kind === 'plain') {
                                 const currentThoughtColor = isAI ? thoughtAiColor : thoughtUserColor;
-                                bubbleStyle = `background-color:transparent !important;color:${currentThoughtColor} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;font-style:italic;border:1px dashed ${currentThoughtColor};text-align:left;${marginDir}`;
+                                bubbleStyle = `${unfilledBubble}color:${currentThoughtColor} !important;padding:10px 14px;border-radius:12px;margin:8px 0;display:block;max-width:100%;box-sizing:border-box;width:fit-content;font-style:italic;border:1px dashed ${currentThoughtColor};text-align:left;${marginDir}`;
                             }
 
                             currentBubbles.push(`<div style="${bubbleStyle}">${processMarkdownArca(bubbleContent)}</div>`);
