@@ -2890,6 +2890,15 @@
         .ui-skin-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
         .ui-skin-text b { font-size: 14px; }
         .ui-skin-text small { font-size: 11px; color: var(--text-secondary); line-height: 1.4; }
+        .ui-skin-menu-group {
+            margin: 8px 4px 4px;
+            padding: 8px 6px 4px;
+            border-top: 1px solid var(--panel-border);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            color: var(--text-secondary);
+        }
 
         /* --- palettes --- */
         body.ui-skin-paper {
@@ -3096,6 +3105,1045 @@
         body.ui-skin-night .tab.active { background: var(--accent); color: #ffffff; box-shadow: 0 0 18px rgba(199, 107, 138, 0.45); }
         body.ui-skin-night .app-header .header-right .btn-primary { box-shadow: 0 0 22px rgba(199, 107, 138, 0.5); }
         body.ui-skin-night .section-title::before { box-shadow: 0 0 10px var(--accent); }
+
+        /* =====================================================================================
+           전면 리디자인 스킨 4종 (v1.6.0): 아틀리에 / 워크벤치 / 스튜디오 다크 / 갤러리
+           Scoped strictly to `body.ui-skin-redesign` + `body.ui-skin-<id>`.
+           Never targets anything inside `#log-preview`; `.log-bg-none` white stage stays last.
+           ===================================================================================== */
+
+        /* --- shared structural overhaul for the 4 redesigned skins --- */
+        body.ui-skin-redesign {
+            height: 100vh;
+            height: 100dvh;
+            font-variant-numeric: tabular-nums;
+            -webkit-font-smoothing: antialiased;
+        }
+        body.ui-skin-redesign .app-header {
+            height: 54px;
+            padding: 0 20px;
+            justify-content: flex-start;
+            gap: 10px;
+        }
+        body.ui-skin-redesign .app-header .header-left {
+            margin-right: auto;
+            gap: 10px;
+            min-width: 0;
+        }
+        body.ui-skin-redesign .app-header h1 {
+            font-size: 17px;
+            font-weight: 800;
+            letter-spacing: -0.025em;
+            white-space: nowrap;
+        }
+        body.ui-skin-redesign #ui-skin-button {
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            font-size: 15px;
+            background: transparent;
+            border: 1px solid var(--input-border);
+            color: var(--text-primary);
+            flex-shrink: 0;
+        }
+        body.ui-skin-redesign #ui-skin-button:hover {
+            border-color: var(--accent);
+            background: var(--ui-hover-bg, rgba(127, 127, 127, 0.08));
+        }
+        body.ui-skin-redesign .app-header .header-actions,
+        body.ui-skin-redesign .app-header .header-right {
+            gap: 6px;
+        }
+        body.ui-skin-redesign .app-header .header-divider {
+            height: 20px;
+            margin: 0 4px;
+            opacity: 0.75;
+        }
+        body.ui-skin-redesign .app-header .btn {
+            height: 34px;
+            padding: 0 12px;
+            font-size: 12.5px;
+            font-weight: 600;
+            line-height: 1;
+            white-space: nowrap;
+            border-radius: 7px;
+            gap: 5px;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+        }
+        body.ui-skin-redesign .app-header .btn:hover,
+        body.ui-skin-redesign .sidebar .btn-secondary:hover,
+        body.ui-skin-redesign .preset-panel .btn-secondary:hover {
+            background: var(--ui-hover-bg, rgba(127, 127, 127, 0.08));
+            border-color: var(--accent);
+            color: var(--text-primary);
+        }
+        body.ui-skin-redesign .app-header .header-right .btn-primary:hover,
+        body.ui-skin-redesign .sidebar .btn-primary:hover,
+        body.ui-skin-redesign .preset-panel .btn-primary:hover {
+            background: var(--accent-hover);
+            border-color: var(--accent-hover);
+            color: var(--ui-primary-ink, #ffffff);
+        }
+
+        /* Sidebar geometry + sticky tabs so navigation never scrolls away */
+        body.ui-skin-redesign .sidebar {
+            width: 440px;
+            min-width: 390px;
+            max-width: 520px;
+        }
+        body.ui-skin-redesign .sidebar-content {
+            padding: 0 20px 28px;
+        }
+        body.ui-skin-redesign .tabs {
+            position: sticky;
+            top: 0;
+            z-index: 25;
+            margin: 0 -20px 18px;
+            padding: 12px 20px 10px;
+            background: var(--panel-bg);
+            gap: 4px;
+        }
+        body.ui-skin-redesign .tab {
+            padding: 8px 10px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        /* Refined editor inputs, selects, file buttons, checkboxes (scoped away from #log-preview) */
+        body.ui-skin-redesign .sidebar input[type="text"],
+        body.ui-skin-redesign .sidebar input[type="number"],
+        body.ui-skin-redesign .sidebar input[type="url"],
+        body.ui-skin-redesign .sidebar textarea,
+        body.ui-skin-redesign .sidebar select,
+        body.ui-skin-redesign .preset-panel input[type="text"],
+        body.ui-skin-redesign .popup-editor textarea {
+            background: var(--input-bg) !important;
+            border: 1px solid var(--input-border) !important;
+            color: var(--text-primary) !important;
+            border-radius: var(--ui-control-radius, 7px) !important;
+            font-size: 13px;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+        }
+        body.ui-skin-redesign .sidebar input[type="text"],
+        body.ui-skin-redesign .sidebar input[type="number"],
+        body.ui-skin-redesign .sidebar input[type="url"] {
+            padding: 8px 11px;
+        }
+        body.ui-skin-redesign .sidebar select {
+            width: 100%;
+            padding: 8px 30px 8px 11px !important;
+            cursor: pointer;
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: linear-gradient(45deg, transparent 50%, var(--text-secondary) 50%),
+                linear-gradient(135deg, var(--text-secondary) 50%, transparent 50%) !important;
+            background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50% !important;
+            background-size: 5px 5px, 5px 5px !important;
+            background-repeat: no-repeat !important;
+        }
+        body.ui-skin-redesign .sidebar input[type="text"]:focus,
+        body.ui-skin-redesign .sidebar input[type="number"]:focus,
+        body.ui-skin-redesign .sidebar input[type="url"]:focus,
+        body.ui-skin-redesign .sidebar textarea:focus,
+        body.ui-skin-redesign .sidebar select:focus,
+        body.ui-skin-redesign .popup-editor textarea:focus {
+            outline: none;
+            border-color: var(--accent) !important;
+            box-shadow: 0 0 0 3px var(--ui-focus-ring, rgba(127, 127, 127, 0.16));
+        }
+        body.ui-skin-redesign .sidebar input[type="file"] {
+            width: 100%;
+            max-width: 100%;
+            font-size: 11.5px;
+            color: var(--text-secondary);
+            cursor: pointer;
+        }
+        body.ui-skin-redesign .sidebar input[type="file"]::file-selector-button {
+            margin-right: 6px;
+            padding: 5px 8px;
+            border: 1px solid var(--input-border);
+            border-radius: var(--ui-control-radius, 7px);
+            background: var(--ui-section-bg, var(--panel-bg));
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+        body.ui-skin-redesign .sidebar input[type="file"]::file-selector-button:hover {
+            border-color: var(--accent);
+            background: var(--ui-hover-bg, rgba(127, 127, 127, 0.08));
+        }
+        body.ui-skin-redesign .sidebar input[type="checkbox"] {
+            accent-color: var(--accent);
+        }
+        body.ui-skin-redesign .sidebar .input-label {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 5px;
+        }
+        body.ui-skin-redesign .sidebar .btn {
+            padding: 9px 14px;
+            font-size: 13px;
+            border-radius: var(--ui-control-radius, 7px);
+        }
+        body.ui-skin-redesign #char-links-container + button {
+            border-radius: var(--ui-control-radius, 7px) !important;
+            padding: 7px 12px !important;
+            font-size: 12px !important;
+        }
+        body.ui-skin-redesign .log-block {
+            background: var(--ui-block-bg, var(--input-bg));
+            border: 1px solid var(--panel-border);
+            border-radius: var(--ui-card-radius, 10px);
+        }
+        body.ui-skin-redesign .log-block-header {
+            background: transparent;
+            border-bottom: 1px solid var(--panel-border);
+            padding: 8px 10px;
+        }
+        body.ui-skin-redesign .log-block-title input {
+            background: transparent !important;
+            border-color: transparent !important;
+            padding: 3px 6px !important;
+            font-weight: 600;
+        }
+        body.ui-skin-redesign .log-block-title input:focus {
+            background: var(--input-bg) !important;
+            border-color: var(--accent) !important;
+        }
+        body.ui-skin-redesign .log-block-actions button {
+            width: 28px;
+            height: 28px;
+            border-radius: var(--ui-control-radius, 6px);
+            font-size: 13px;
+        }
+        body.ui-skin-redesign .log-block-actions button:hover {
+            transform: none;
+            border-color: var(--accent) !important;
+            color: var(--text-primary) !important;
+        }
+        body.ui-skin-redesign .extra-char-item {
+            background: var(--input-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: var(--ui-control-radius, 8px);
+        }
+        body.ui-skin-redesign .preset-panel,
+        body.ui-skin-redesign .popup-editor,
+        body.ui-skin-redesign .char-color-popup {
+            border-radius: var(--ui-card-radius, 12px);
+            border: 1px solid var(--panel-border);
+            box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22);
+        }
+        body.ui-skin-redesign .preset-item {
+            background: var(--input-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: var(--ui-control-radius, 8px);
+        }
+        body.ui-skin-redesign .list-folder-chip {
+            border-radius: var(--ui-control-radius, 7px);
+        }
+        body.ui-skin-redesign .preview-wrapper {
+            padding: 36px 32px;
+        }
+
+        /* =====================================================================
+           1) 아틀리에 (atelier) — 3-Column Literary Studio
+              PC: Left vertical masthead & command rail (NO top bar) + Washi
+              manuscript inspector + Dot-mat preview canvas.
+           ===================================================================== */
+        body.ui-skin-atelier {
+            --app-bg: #efe9de;
+            --panel-bg: #f7f3ec;
+            --panel-border: #dfd6c7;
+            --input-bg: #fbf9f5;
+            --input-border: #d5c9b8;
+            --text-primary: #241f1b;
+            --text-secondary: #74695f;
+            --accent: #b54a2e;
+            --accent-hover: #963a21;
+            --ui-section-bg: transparent;
+            --ui-block-bg: #fbf9f5;
+            --ui-stage-bg: #ebe4d7;
+            --ui-stage-check: #e2dacb;
+            --ui-danger: #a83228;
+            --ui-hover-bg: rgba(181, 74, 46, 0.07);
+            --ui-focus-ring: rgba(181, 74, 46, 0.16);
+            --ui-control-radius: 6px;
+            --ui-card-radius: 8px;
+        }
+        @media (min-width: 1025px) {
+            /* Completely replace top header with a slim vertical studio rail on the far left */
+            body.ui-skin-atelier {
+                flex-direction: row;
+            }
+            body.ui-skin-atelier .app-header {
+                width: 198px;
+                height: 100vh;
+                height: 100dvh;
+                flex-direction: column;
+                align-items: stretch;
+                justify-content: flex-start;
+                padding: 20px 14px 18px;
+                gap: 14px;
+                background: #efe9de;
+                border-bottom: none;
+                border-right: 1px solid #d7cdbd;
+            }
+            body.ui-skin-atelier .app-header .header-left {
+                margin-right: 0;
+                padding-bottom: 14px;
+                border-bottom: 1px solid #d9cfbf;
+                justify-content: space-between;
+                align-items: center;
+                gap: 6px;
+            }
+            body.ui-skin-atelier .app-header h1 {
+                font-size: 16px;
+                line-height: 1.25;
+            }
+            body.ui-skin-atelier .app-header .header-actions,
+            body.ui-skin-atelier .app-header .header-right {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 6px;
+            }
+            body.ui-skin-atelier .app-header .header-right {
+                margin-top: auto;
+                padding-top: 12px;
+                border-top: 1px solid #d9cfbf;
+            }
+            body.ui-skin-atelier .app-header .header-divider {
+                display: none;
+            }
+            body.ui-skin-atelier .app-header .btn {
+                width: 100%;
+                height: 36px;
+                justify-content: flex-start;
+                padding: 0 11px;
+                background: rgba(251, 249, 245, 0.65);
+                border-color: #dcd2c2;
+            }
+            body.ui-skin-atelier .app-header .header-right .btn-primary {
+                order: -1;
+                justify-content: center;
+                height: 40px;
+                font-size: 13.5px;
+                margin-bottom: 4px;
+            }
+            body.ui-skin-atelier .app-body {
+                flex: 1;
+                min-width: 0;
+            }
+            body.ui-skin-atelier .sidebar {
+                width: 408px;
+                min-width: 360px;
+                max-width: 460px;
+            }
+        }
+        body.ui-skin-atelier .app-header h1 {
+            font-family: 'Gowun Batang', 'Noto Serif KR', Georgia, serif;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+        body.ui-skin-atelier .sidebar {
+            border-right: 1px solid #d7cdbd;
+        }
+        body.ui-skin-atelier .tabs {
+            border-bottom: 1px solid #dfd6c7;
+            padding-bottom: 0;
+        }
+        body.ui-skin-atelier .tab {
+            padding: 10px 6px 12px;
+            border-radius: 0;
+            font-family: 'Gowun Batang', 'Noto Serif KR', serif;
+            font-size: 13.5px;
+            font-weight: 700;
+        }
+        body.ui-skin-atelier .tab.active {
+            color: var(--accent);
+            box-shadow: inset 0 -2px 0 var(--accent);
+        }
+        body.ui-skin-atelier .section {
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid #e3dacb;
+            border-radius: 0;
+            padding: 18px 2px 20px;
+            margin-bottom: 0;
+        }
+        body.ui-skin-atelier .section:last-child {
+            border-bottom: none;
+        }
+        body.ui-skin-atelier .section-title {
+            font-family: 'Gowun Batang', 'Noto Serif KR', serif;
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 14px;
+            gap: 9px;
+        }
+        body.ui-skin-atelier .section-title::before {
+            width: 6px;
+            height: 6px;
+            border-radius: 1px;
+            background: var(--accent);
+            transform: rotate(45deg);
+        }
+        body.ui-skin-atelier .preview-wrapper:not(.log-bg-none):not(.html-mode) {
+            background-color: var(--ui-stage-bg);
+            background-image: radial-gradient(rgba(116, 105, 95, 0.24) 1px, transparent 1px);
+            background-size: 18px 18px;
+            background-position: 0 0;
+        }
+
+        /* =====================================================================
+           2) 워크벤치 (workbench) — Dieter Rams / Teenage Engineering Console
+              PC: Monitor-Left canvas + Right-Docked Hardware Console +
+              Floating Bottom-Left Transport Pod for export/preview controls.
+           ===================================================================== */
+        body.ui-skin-workbench {
+            --app-bg: #d9d9d4;
+            --panel-bg: #ecece8;
+            --panel-border: #c4c4bd;
+            --input-bg: #f8f8f5;
+            --input-border: #bcbcb4;
+            --text-primary: #171819;
+            --text-secondary: #5a5d60;
+            --accent: #e84c1e;
+            --accent-hover: #cc3d13;
+            --ui-section-bg: #f3f3ef;
+            --ui-block-bg: #f8f8f5;
+            --ui-stage-bg: #d5d5cf;
+            --ui-stage-check: #cbcbc4;
+            --ui-danger: #c92a2a;
+            --ui-hover-bg: rgba(23, 24, 25, 0.06);
+            --ui-focus-ring: rgba(232, 76, 30, 0.18);
+            --ui-control-radius: 4px;
+            --ui-card-radius: 5px;
+        }
+        @media (min-width: 1025px) {
+            body.ui-skin-workbench .app-header {
+                height: 46px;
+                padding: 0 16px;
+                justify-content: space-between;
+            }
+            body.ui-skin-workbench .app-header .header-divider {
+                display: none;
+            }
+            /* Detach export/preview buttons into a floating hardware transport pod at bottom-left */
+            body.ui-skin-workbench .app-header .header-right {
+                position: fixed;
+                left: 20px;
+                bottom: 18px;
+                z-index: 200;
+                padding: 6px;
+                gap: 6px;
+                background: #e4e4df;
+                border: 1px solid #b5b5ad;
+                border-radius: 6px;
+                box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+            }
+            body.ui-skin-workbench .app-body {
+                flex-direction: row-reverse;
+            }
+            body.ui-skin-workbench .sidebar {
+                border-right: none;
+                border-left: 1px solid var(--panel-border);
+                width: 430px;
+                min-width: 380px;
+                max-width: 490px;
+            }
+            body.ui-skin-workbench .preview-wrapper {
+                padding: 32px 32px 92px;
+            }
+        }
+        body.ui-skin-workbench .app-header {
+            background: #e3e3de;
+            border-bottom: 1px solid #b9b9b1;
+        }
+        body.ui-skin-workbench .app-header h1 {
+            font-family: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
+            font-size: 14.5px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            text-transform: uppercase;
+        }
+        body.ui-skin-workbench .app-header .btn {
+            border-radius: 4px;
+            background: #f4f4f0;
+            border: 1px solid #b8b8b0;
+            box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.07);
+        }
+        body.ui-skin-workbench .app-header .btn:active {
+            transform: translateY(1px);
+            box-shadow: none;
+        }
+        body.ui-skin-workbench .app-header .header-right .btn-primary,
+        body.ui-skin-workbench .sidebar .btn-primary,
+        body.ui-skin-workbench .preset-panel .btn-primary {
+            background: var(--accent);
+            border-color: #c23911;
+            color: #ffffff;
+            box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.22);
+        }
+        body.ui-skin-workbench .tabs {
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--panel-border);
+            padding: 10px 16px;
+            gap: 4px;
+        }
+        body.ui-skin-workbench .tab {
+            background: #deded8;
+            border: 1px solid #c3c3bc;
+            border-radius: 4px;
+            padding: 7px 8px;
+            font-family: 'JetBrains Mono', 'Pretendard Variable', Pretendard, monospace;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        body.ui-skin-workbench .tab.active {
+            background: #fafaf7;
+            color: var(--text-primary);
+            border-color: #a6a69e;
+            box-shadow: inset 0 -2px 0 var(--accent);
+        }
+        body.ui-skin-workbench .tab-content {
+            counter-reset: wb-mod;
+        }
+        body.ui-skin-workbench .section {
+            background: var(--ui-section-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 5px;
+            padding: 14px;
+            margin-bottom: 12px;
+        }
+        body.ui-skin-workbench .section-title {
+            font-family: 'JetBrains Mono', 'Pretendard Variable', Pretendard, monospace;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.02em;
+            padding-bottom: 8px;
+            margin-bottom: 12px;
+            border-bottom: 1px solid #dadad3;
+        }
+        body.ui-skin-workbench .section-title::before {
+            counter-increment: wb-mod;
+            content: counter(wb-mod, decimal-leading-zero);
+            width: auto;
+            height: auto;
+            padding: 1px 5px;
+            border-radius: 3px;
+            background: var(--text-primary);
+            color: #fafaf7;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+        }
+        body.ui-skin-workbench .sidebar .input-label {
+            font-family: 'JetBrains Mono', 'Pretendard Variable', Pretendard, monospace;
+            font-size: 11px;
+        }
+        body.ui-skin-workbench .preview-wrapper:not(.log-bg-none):not(.html-mode) {
+            background-color: var(--ui-stage-bg);
+            background-image:
+                linear-gradient(to right, rgba(23, 24, 25, 0.065) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(23, 24, 25, 0.065) 1px, transparent 1px);
+            background-size: 24px 24px;
+            background-position: 0 0;
+        }
+
+        /* =====================================================================
+           3) 스튜디오 다크 (slate) — Neutral Charcoal Darkroom (Zero Neon Slop)
+              PC: Edge-to-edge top-free workspace + Bottom-Centered Floating
+              Command Dock (Raycast / macOS Dock style) + Brass hairline details.
+           ===================================================================== */
+        body.ui-skin-slate {
+            --app-bg: #0c0c0e;
+            --panel-bg: #141417;
+            --panel-border: #25252b;
+            --input-bg: #0f0f12;
+            --input-border: #2c2c34;
+            --text-primary: #ecebe6;
+            --text-secondary: #8c8c96;
+            --accent: #c89b54;
+            --accent-hover: #b48741;
+            --ui-primary-ink: #111113;
+            --ui-section-bg: #18181c;
+            --ui-block-bg: #121216;
+            --ui-stage-bg: #111114;
+            --ui-stage-check: #17171b;
+            --ui-danger: #dc6b6b;
+            --ui-hover-bg: rgba(255, 255, 255, 0.05);
+            --ui-focus-ring: rgba(200, 155, 84, 0.22);
+            --ui-control-radius: 7px;
+            --ui-card-radius: 10px;
+        }
+        body.ui-skin-slate .app-header {
+            background: #0c0c0e;
+            border-bottom: 1px solid #202026;
+        }
+        body.ui-skin-slate .app-header .btn {
+            background: #17171c;
+            border-color: #2b2b34;
+            color: #d6d5d0;
+        }
+        body.ui-skin-slate .app-header .header-right .btn-primary,
+        body.ui-skin-slate .sidebar .btn-primary,
+        body.ui-skin-slate .preset-panel .btn-primary {
+            background: #ecebe6;
+            border-color: #ecebe6;
+            color: #111113;
+        }
+        body.ui-skin-slate .app-header .header-right .btn-primary:hover,
+        body.ui-skin-slate .sidebar .btn-primary:hover,
+        body.ui-skin-slate .preset-panel .btn-primary:hover {
+            background: #ffffff;
+            border-color: #ffffff;
+            color: #0c0c0e;
+        }
+        @media (min-width: 1025px) {
+            /* Bottom-centered floating command dock: frees the entire top edge */
+            body.ui-skin-slate .app-header {
+                position: fixed;
+                bottom: 16px;
+                left: 50%;
+                transform: translateX(-50%);
+                width: max-content;
+                max-width: calc(100vw - 28px);
+                height: 50px;
+                padding: 0 10px 0 14px;
+                gap: 8px;
+                border-radius: 14px;
+                background: rgba(20, 20, 25, 0.94);
+                backdrop-filter: blur(14px);
+                -webkit-backdrop-filter: blur(14px);
+                border: 1px solid #30303a;
+                box-shadow: 0 14px 44px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+                z-index: 220;
+            }
+            body.ui-skin-slate .app-header .header-left {
+                margin-right: 4px;
+                padding-right: 8px;
+                border-right: 1px solid #2a2a33;
+            }
+            body.ui-skin-slate .app-header h1 {
+                font-size: 14px;
+                letter-spacing: -0.02em;
+            }
+            body.ui-skin-slate .app-header .btn {
+                height: 32px;
+                padding: 0 10px;
+                font-size: 12px;
+                border-radius: 8px;
+            }
+            body.ui-skin-slate #ui-skin-button {
+                width: 30px;
+                height: 30px;
+                border-radius: 8px;
+            }
+            body.ui-skin-slate .app-body {
+                height: 100vh;
+                height: 100dvh;
+                padding: 10px;
+                gap: 10px;
+                background: #0c0c0e;
+            }
+            body.ui-skin-slate .sidebar {
+                border: 1px solid #24242a;
+                border-radius: 12px;
+                width: 424px;
+                min-width: 380px;
+                max-width: 488px;
+            }
+            body.ui-skin-slate .sidebar-content {
+                padding-bottom: 84px;
+            }
+            body.ui-skin-slate .main-content {
+                border: 1px solid #202026;
+                border-radius: 12px;
+                overflow: hidden;
+            }
+            body.ui-skin-slate .preview-wrapper {
+                padding: 32px 32px 92px;
+            }
+        }
+        body.ui-skin-slate .tabs {
+            background: var(--panel-bg);
+            border-bottom: 1px solid #222228;
+            padding: 10px 18px;
+            gap: 4px;
+        }
+        body.ui-skin-slate .tab {
+            border-radius: 7px;
+            padding: 7px 10px;
+            color: #8c8c96;
+        }
+        body.ui-skin-slate .tab:hover {
+            background: #1b1b20;
+            color: #ecebe6;
+        }
+        body.ui-skin-slate .tab.active {
+            background: #202027;
+            color: #ecebe6;
+            box-shadow: inset 0 0 0 1px #32323c, inset 0 -2px 0 var(--accent);
+        }
+        body.ui-skin-slate .section {
+            background: var(--ui-section-bg);
+            border: 1px solid #23232a;
+            border-radius: 10px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+        body.ui-skin-slate .section-title {
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            color: #ecebe6;
+        }
+        body.ui-skin-slate .section-title::before {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--accent);
+        }
+        body.ui-skin-slate .preview-wrapper:not(.log-bg-none):not(.html-mode) {
+            background-color: var(--ui-stage-bg);
+            background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+            background-size: 20px 20px;
+            background-position: 0 0;
+        }
+        body.ui-skin-slate .ui-skin-menu {
+            background: #17171c;
+            border-color: #2c2c35;
+            box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+        }
+
+        /* =====================================================================
+           4) 갤러리 (gallery) — Floating Island Architectural Workspace
+              PC: Soft mist ground + Floating White Command Island + Detached
+              Floating Sidebar Card + Detached Exhibition Stage Card.
+           ===================================================================== */
+        body.ui-skin-gallery {
+            --app-bg: #e7ebf0;
+            --panel-bg: #ffffff;
+            --panel-border: #e1e5ec;
+            --input-bg: #f5f7fa;
+            --input-border: #d7dce5;
+            --text-primary: #17191e;
+            --text-secondary: #626975;
+            --accent: #1e4d3b;
+            --accent-hover: #15392b;
+            --ui-section-bg: transparent;
+            --ui-block-bg: #f8f9fb;
+            --ui-stage-bg: #f6f7f9;
+            --ui-stage-check: #eceff3;
+            --ui-danger: #c23b3b;
+            --ui-hover-bg: rgba(30, 77, 59, 0.06);
+            --ui-focus-ring: rgba(30, 77, 59, 0.14);
+            --ui-control-radius: 9px;
+            --ui-card-radius: 16px;
+        }
+        @media (min-width: 1025px) {
+            body.ui-skin-gallery {
+                background: #e7ebf0;
+            }
+            body.ui-skin-gallery .app-header {
+                margin: 12px 14px 0;
+                height: 54px;
+                padding: 0 18px;
+                border-radius: 14px;
+                background: #ffffff;
+                border: 1px solid #dde2ea;
+                box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+            }
+            body.ui-skin-gallery .app-body {
+                padding: 12px 14px 14px;
+                gap: 14px;
+                background: transparent;
+            }
+            body.ui-skin-gallery .sidebar {
+                background: #ffffff;
+                border: 1px solid #dde2ea;
+                border-radius: 16px;
+                box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+                width: 432px;
+                min-width: 380px;
+                max-width: 496px;
+            }
+            body.ui-skin-gallery .main-content {
+                border: 1px solid #dde2ea;
+                border-radius: 16px;
+                overflow: hidden;
+                box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+            }
+        }
+        body.ui-skin-gallery .app-header {
+            background: #ffffff;
+            border-bottom: 1px solid #e1e5ec;
+        }
+        body.ui-skin-gallery .app-header .btn {
+            border-radius: 9px;
+            border-color: #dce0e8;
+            background: #ffffff;
+        }
+        body.ui-skin-gallery .app-header .header-right .btn-primary,
+        body.ui-skin-gallery .sidebar .btn-primary,
+        body.ui-skin-gallery .preset-panel .btn-primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #ffffff;
+        }
+        body.ui-skin-gallery .tabs {
+            background: #ffffff;
+            border-bottom: 1px solid #eceff4;
+            padding: 12px 20px 10px;
+            gap: 6px;
+        }
+        body.ui-skin-gallery .tab {
+            border-radius: 999px;
+            padding: 7px 12px;
+            color: #626975;
+            background: #f3f5f8;
+        }
+        body.ui-skin-gallery .tab:hover {
+            background: #e9edf3;
+            color: #17191e;
+        }
+        body.ui-skin-gallery .tab.active {
+            background: var(--accent);
+            color: #ffffff;
+            box-shadow: none;
+        }
+        body.ui-skin-gallery .section {
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid #eceff4;
+            border-radius: 0;
+            padding: 18px 2px 20px;
+            margin-bottom: 0;
+            box-shadow: none;
+        }
+        body.ui-skin-gallery .section:last-child {
+            border-bottom: none;
+        }
+        body.ui-skin-gallery .section-title {
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: -0.015em;
+        }
+        body.ui-skin-gallery .section-title::before {
+            width: 3px;
+            height: 14px;
+            border-radius: 2px;
+            background: var(--accent);
+        }
+        body.ui-skin-gallery .sidebar input[type="text"]:focus,
+        body.ui-skin-gallery .sidebar input[type="number"]:focus,
+        body.ui-skin-gallery .sidebar input[type="url"]:focus,
+        body.ui-skin-gallery .sidebar textarea:focus,
+        body.ui-skin-gallery .sidebar select:focus {
+            background: #ffffff !important;
+        }
+        body.ui-skin-gallery .preview-wrapper:not(.log-bg-none):not(.html-mode) {
+            background-color: var(--ui-stage-bg);
+            background-image: radial-gradient(rgba(23, 25, 30, 0.075) 1px, transparent 1px);
+            background-size: 22px 22px;
+            background-position: 0 0;
+        }
+
+        /* =====================================================================
+           Responsive (Tablet & Phone) for all 4 redesigned skins
+           Placed AFTER desktop skin rules so source order always wins.
+           ===================================================================== */
+        @media (max-width: 1024px) {
+            body.ui-skin-redesign .sidebar {
+                width: 100%;
+                min-width: unset;
+                max-width: unset;
+            }
+            body.ui-skin-redesign .app-header {
+                height: auto;
+                padding: 10px 14px;
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            body.ui-skin-redesign .app-header {
+                padding: 8px 10px 9px;
+                height: auto;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 6px;
+            }
+            body.ui-skin-redesign .app-header .header-left {
+                width: 100%;
+                margin-right: 0;
+                justify-content: space-between;
+            }
+            body.ui-skin-redesign .app-header h1 {
+                font-size: 16px;
+            }
+            body.ui-skin-redesign #ui-skin-button {
+                width: 32px;
+                height: 32px;
+                font-size: 14px;
+            }
+            body.ui-skin-redesign .app-header .header-divider {
+                display: none;
+            }
+            body.ui-skin-redesign .app-header .header-actions {
+                width: 100%;
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 5px;
+            }
+            body.ui-skin-redesign .app-header .header-right {
+                width: 100%;
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 5px;
+            }
+            body.ui-skin-redesign .app-header .btn {
+                width: 100%;
+                min-width: 0;
+                height: 32px;
+                padding: 0 4px;
+                font-size: 11.5px;
+                gap: 3px;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            /* Dynamic viewport sizing: no hardcoded 56px header subtraction */
+            body.ui-skin-redesign.mobile-settings-view .app-body,
+            body.ui-skin-redesign.mobile-preview-view .app-body {
+                flex: 1;
+                min-height: 0;
+                padding-bottom: 0;
+                overflow: hidden;
+            }
+            body.ui-skin-redesign.mobile-settings-view .sidebar {
+                display: flex;
+                flex: 1;
+                height: auto;
+                max-height: none;
+                min-height: 0;
+                overflow: hidden;
+                border-bottom: none;
+            }
+            body.ui-skin-redesign.mobile-settings-view .sidebar-content {
+                flex: 1;
+                min-height: 0;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+                padding: 0 12px 84px;
+            }
+            body.ui-skin-redesign .tabs {
+                margin: 0 -12px 14px;
+                padding: 8px 12px;
+            }
+            body.ui-skin-redesign.ui-skin-atelier .tabs {
+                padding: 6px 12px 0;
+            }
+            body.ui-skin-redesign .tab {
+                padding: 7px 6px;
+                font-size: 12.5px;
+            }
+            body.ui-skin-redesign.mobile-preview-view .main-content {
+                display: flex;
+                flex: 1;
+                height: auto;
+                max-height: none;
+                min-height: 0;
+                overflow: hidden;
+            }
+            body.ui-skin-redesign.mobile-preview-view .preview-wrapper {
+                flex: 1;
+                min-height: 0;
+                padding: 14px 12px 84px;
+            }
+            body.ui-skin-redesign .section {
+                padding: 14px 12px;
+            }
+            body.ui-skin-redesign.ui-skin-atelier .section {
+                padding: 14px 2px 16px;
+            }
+
+            /* Docked sheet bottom switcher (eliminates peek-through gap at screen bottom) */
+            body.ui-skin-redesign .mobile-view-toggle {
+                left: 0;
+                right: 0;
+                bottom: 0;
+                padding: 7px 10px calc(7px + env(safe-area-inset-bottom, 0px));
+                gap: 6px;
+                border-radius: 14px 14px 0 0;
+                border: 1px solid var(--panel-border);
+                border-bottom: none;
+                background: var(--panel-bg);
+                box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.1);
+            }
+            body.ui-skin-redesign .mobile-view-toggle .mobile-view-btn {
+                padding: 10px 8px;
+                font-size: 13px;
+                font-weight: 700;
+                border-radius: 8px;
+                background: transparent;
+                color: var(--text-secondary);
+                box-shadow: none;
+            }
+            body.ui-skin-redesign .mobile-view-toggle .mobile-view-btn.active {
+                background: var(--accent);
+                color: var(--ui-primary-ink, #ffffff);
+                box-shadow: none;
+            }
+            body.ui-skin-workbench .mobile-view-toggle {
+                border-radius: 0;
+                background: #e3e3de;
+                border-top: 1px solid #b7b7af;
+                border-left: none;
+                border-right: none;
+            }
+            body.ui-skin-workbench .mobile-view-toggle .mobile-view-btn {
+                border-radius: 4px;
+                font-family: 'JetBrains Mono', 'Pretendard Variable', Pretendard, monospace;
+                font-size: 12px;
+            }
+            body.ui-skin-slate .mobile-view-toggle {
+                background: rgba(20, 20, 24, 0.98);
+                border-color: #2b2b34;
+                box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.5);
+            }
+            body.ui-skin-slate .mobile-view-toggle .mobile-view-btn.active {
+                background: #ecebe6;
+                color: #111113;
+            }
+            body.ui-skin-gallery .mobile-view-toggle {
+                background: #ffffff;
+                border-color: #e2e5ec;
+                border-radius: 16px 16px 0 0;
+                box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.08);
+            }
+            body.ui-skin-gallery .mobile-view-toggle .mobile-view-btn {
+                border-radius: 999px;
+            }
+        }
+
+        @media (max-width: 390px) {
+            body.ui-skin-redesign .app-header .btn {
+                font-size: 10.5px;
+                padding: 0 2px;
+                gap: 2px;
+            }
+        }
 
         /* 없음 · 투명 log: the stage turns plain white instead of the checkerboard (owner 2026-10-05:
            a transparent log over the dark checkerboard was unreadable). Last in the file and
@@ -9995,16 +11043,41 @@ USER: "반가워요."
     // and the only one that follows the 🌙 light/dark toggle (each other skin is one fixed palette).
     const UI_SKINS = Object.freeze([
         Object.freeze({ id: 'classic', name: '클래식', note: '지금까지의 디자인 · 🌙 다크/라이트 전환',
-            swatches: Object.freeze(['#25262b', '#339af0', '#40c057']) }),
+            swatches: Object.freeze(['#25262b', '#339af0', '#40c057']), redesign: false,
+            fonts: Object.freeze([]) }),
         Object.freeze({ id: 'paper', name: '종이', note: '따뜻한 크림 바탕 + 초콜릿 포인트 하나',
-            swatches: Object.freeze(['#f6f1e9', '#ffffff', '#8a5a3c']) }),
+            swatches: Object.freeze(['#f6f1e9', '#ffffff', '#8a5a3c']), redesign: false,
+            fonts: Object.freeze(['pretendard']) }),
         Object.freeze({ id: 'editorial', name: '에디토리얼', note: '먹색 글자 + 잉크 블루 · 모노 소제목',
-            swatches: Object.freeze(['#ecebe6', '#16151a', '#34508c']) }),
+            swatches: Object.freeze(['#ecebe6', '#16151a', '#34508c']), redesign: false,
+            fonts: Object.freeze(['pretendard']) }),
         Object.freeze({ id: 'night', name: '차분한 밤', note: '깊은 남색 바탕 + 로즈 포인트 하나 · 버튼 색 정리',
-            swatches: Object.freeze(['#11131b', '#1a1d28', '#c76b8a']) })
+            swatches: Object.freeze(['#11131b', '#1a1d28', '#c76b8a']), redesign: false,
+            fonts: Object.freeze(['pretendard']) }),
+        Object.freeze({ id: 'atelier', name: '아틀리에', note: '좌측 세로 스튜디오 레일 · 한지 원고지 작업대',
+            swatches: Object.freeze(['#f7f3ec', '#241f1b', '#b54a2e']), redesign: true,
+            fonts: Object.freeze(['pretendard', 'gowunbatang']) }),
+        Object.freeze({ id: 'workbench', name: '워크벤치', note: '우측 컨트롤 콘솔 · 플로팅 트랜스포트 계기판',
+            swatches: Object.freeze(['#e6e6e2', '#1a1b1c', '#e84c1e']), redesign: true,
+            fonts: Object.freeze(['pretendard', 'jetbrainsmono']) }),
+        Object.freeze({ id: 'slate', name: '스튜디오 다크', note: '하단 플로팅 커맨드 독 · 네온 없는 차콜 암실',
+            swatches: Object.freeze(['#0e0e10', '#1c1c21', '#c89b54']), redesign: true,
+            fonts: Object.freeze(['pretendard']) }),
+        Object.freeze({ id: 'gallery', name: '갤러리', note: '플로팅 아일랜드 화이트 카드 · 딥 포레스트',
+            swatches: Object.freeze(['#e7ebf0', '#ffffff', '#1e4d3b']), redesign: true,
+            fonts: Object.freeze(['pretendard']) })
     ]);
 
+    // Extra UI-only accent stylesheets not shared with log fonts.
+    const UI_SKIN_EXTRA_FONTS = Object.freeze({
+        jetbrainsmono: 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap'
+    });
+
     const DEFAULT_UI_SKIN = 'classic';
+
+    function getUiSkin(value) {
+        return UI_SKINS.find(skin => skin.id === value) || UI_SKINS[0];
+    }
 
     function normalizeUiSkin(value) {
         return UI_SKINS.some(skin => skin.id === value) ? value : DEFAULT_UI_SKIN;
@@ -10013,6 +11086,10 @@ USER: "반가워요."
     // Only `classic` keeps the old per-colour buttons and the light/dark toggle.
     function isCustomUiSkin(id) {
         return normalizeUiSkin(id) !== DEFAULT_UI_SKIN;
+    }
+
+    function isRedesignedUiSkin(id) {
+        return getUiSkin(normalizeUiSkin(id)).redesign === true;
     }
 
     // This module owns the 🖌️ design picker: which app-UI skin is on the <body>, the menu that lets the
@@ -10026,26 +11103,30 @@ USER: "반가워요."
         catch (e) { return normalizeUiSkin(null); }
     }
 
-    // The redesigned skins set their UI in Pretendard. It is lazily fetched like the optional log
-    // fonts, so `classic` users never pay for it.
-    function ensureUiFont() {
-        const href = getFontStylesheet('pretendard');
-        if (!href || document.querySelector(`link[data-ui-skin-font]`)) return;
-        const link = document.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = href;
-        link.dataset.uiSkinFont = 'true';
-        document.head.appendChild(link);
+    // Each custom skin lazily fetches only the UI fonts it declares, so `classic` users never pay for them.
+    function ensureUiFonts(skin) {
+        const fonts = Array.isArray(skin?.fonts) ? skin.fonts : [];
+        for (const fontId of fonts) {
+            const href = UI_SKIN_EXTRA_FONTS[fontId] || getFontStylesheet(fontId);
+            if (!href || document.querySelector(`link[data-ui-skin-font="${fontId}"]`)) continue;
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = href;
+            link.dataset.uiSkinFont = fontId;
+            document.head.appendChild(link);
+        }
     }
 
     function applyUiSkin(value, { persist = true } = {}) {
         const id = normalizeUiSkin(value);
+        const skin = getUiSkin(id);
         const body = document.body;
-        for (const skin of UI_SKINS) body.classList.remove(`ui-skin-${skin.id}`);
-        body.classList.remove('ui-skin-custom');
+        for (const item of UI_SKINS) body.classList.remove(`ui-skin-${item.id}`);
+        body.classList.remove('ui-skin-custom', 'ui-skin-redesign');
         if (isCustomUiSkin(id)) {
             body.classList.add(`ui-skin-${id}`, 'ui-skin-custom');
-            ensureUiFont();
+            if (isRedesignedUiSkin(id)) body.classList.add('ui-skin-redesign');
+            ensureUiFonts(skin);
         }
         body.dataset.uiSkin = id;
         if (persist) safeSetItem(UI_SKIN_STORAGE_KEY, id, { evictCaches: false });
@@ -10057,6 +11138,12 @@ USER: "반가워요."
         document.getElementById('ui-skin-button')?.setAttribute('aria-expanded', 'false');
     }
 
+    function renderSkinOption(skin, current) {
+        return `<button type="button" role="menuitemradio" aria-checked="${skin.id === current}" data-skin="${escapeHtmlAttribute(skin.id)}">`
+            + `<span class="ui-skin-swatches">${skin.swatches.map(color => `<i style="background:${color}"></i>`).join('')}</span>`
+            + `<span class="ui-skin-text"><b>${escapeHtml(skin.name)}</b><small>${escapeHtml(skin.note)}</small></span></button>`;
+    }
+
     function openMenu(button) {
         closeMenu();
         closeMoveMenu();
@@ -10064,10 +11151,14 @@ USER: "반가워요."
         const menu = document.createElement('div');
         menu.className = MENU_CLASS;
         menu.setAttribute('role', 'menu');
+        const classicGroup = UI_SKINS.filter(skin => !skin.redesign);
+        const redesignGroup = UI_SKINS.filter(skin => skin.redesign);
         menu.innerHTML = '<div class="ui-skin-menu-title">화면 디자인 고르기 <span>로그 결과물은 바뀌지 않아요</span></div>'
-            + UI_SKINS.map(skin => `<button type="button" role="menuitemradio" aria-checked="${skin.id === current}" data-skin="${escapeHtmlAttribute(skin.id)}">`
-                + `<span class="ui-skin-swatches">${skin.swatches.map(color => `<i style="background:${color}"></i>`).join('')}</span>`
-                + `<span class="ui-skin-text"><b>${escapeHtml(skin.name)}</b><small>${escapeHtml(skin.note)}</small></span></button>`).join('');
+            + classicGroup.map(skin => renderSkinOption(skin, current)).join('')
+            + (redesignGroup.length
+                ? '<div class="ui-skin-menu-group">전면 리디자인</div>'
+                    + redesignGroup.map(skin => renderSkinOption(skin, current)).join('')
+                : '');
         menu.addEventListener('click', event => {
             const option = event.target.closest('button[data-skin]');
             if (!option) return;
@@ -10077,12 +11168,26 @@ USER: "반가워요."
             menu.querySelectorAll('button[data-skin]').forEach(item => item.setAttribute('aria-checked', String(item === option)));
         });
         document.body.appendChild(menu);
-        // Never past the bottom of a short (landscape phone) screen: the rest scrolls inside the menu.
+        // Position cleanly regardless of whether the skin docks the button at the top, left rail, or
+        // bottom command dock — and always stay inside a short landscape phone screen.
         const rect = button.getBoundingClientRect();
-        const top = Math.min(rect.bottom + 8, Math.max(8, window.innerHeight - 160));
+        const gap = 8;
+        const spaceBelow = window.innerHeight - rect.bottom - gap * 2;
+        const spaceAbove = rect.top - gap * 2;
+        const naturalHeight = menu.scrollHeight;
+        let top;
+        let maxHeight;
+        if (spaceBelow >= 180 || spaceBelow >= spaceAbove) {
+            top = Math.min(rect.bottom + gap, Math.max(gap, window.innerHeight - 160));
+            maxHeight = Math.max(120, window.innerHeight - top - gap);
+        } else {
+            maxHeight = Math.max(120, spaceAbove);
+            const usedHeight = Math.min(naturalHeight, maxHeight);
+            top = Math.max(gap, rect.top - gap - usedHeight);
+        }
         menu.style.top = `${top}px`;
-        menu.style.maxHeight = `${window.innerHeight - top - 8}px`;
-        menu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - menu.offsetWidth - 8))}px`;
+        menu.style.maxHeight = `${maxHeight}px`;
+        menu.style.left = `${Math.max(gap, Math.min(rect.left, window.innerWidth - menu.offsetWidth - gap))}px`;
         button.setAttribute('aria-expanded', 'true');
     }
 
