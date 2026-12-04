@@ -4151,6 +4151,40 @@
            Only the stage changes — #log-preview stays transparent for the PNG and the export. */
         body .preview-wrapper.log-bg-none:not(.html-mode) { background: #ffffff; }
 
+        /* 컵케익 챗 뷰어 → blocks dialog (chat-viewer-receiver.js). Editor chrome only — it never reaches the log, and it
+           reads the editor variables every skin sets, so it follows the chosen 🖌️ skin and light/dark mode. */
+        dialog.chat-viewer-import {
+            /* The page-wide `* { margin: 0 }` reset removes the browser's centring margin of a modal dialog; put it back. */
+            margin: auto;
+            width: min(440px, calc(100vw - 32px));
+            max-height: calc(100dvh - 32px);
+            overflow: auto;
+            padding: 20px;
+            border: 1px solid var(--panel-border);
+            border-radius: 12px;
+            background: var(--panel-bg);
+            color: var(--text-primary);
+            font-family: inherit;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+        }
+        dialog.chat-viewer-import::backdrop { background: rgba(0, 0, 0, 0.45); }
+        dialog.chat-viewer-import h3 { margin: 0 0 10px; font-size: 17px; }
+        dialog.chat-viewer-import p { margin: 6px 0; font-size: 14px; line-height: 1.6; }
+        dialog.chat-viewer-import .chat-viewer-import-source { font-weight: 600; }
+        dialog.chat-viewer-import .chat-viewer-import-note { color: var(--text-secondary); font-size: 13px; }
+        dialog.chat-viewer-import .chat-viewer-import-preset { display: flex; align-items: center; gap: 8px; margin: 14px 0; font-size: 14px; }
+        dialog.chat-viewer-import select {
+            flex: 1;
+            min-width: 0;
+            padding: 8px 10px;
+            border: 1px solid var(--input-border);
+            border-radius: 8px;
+            background: var(--input-bg);
+            color: var(--text-primary);
+            font: inherit;
+        }
+        dialog.chat-viewer-import .chat-viewer-import-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
     </style>
 </head>
 
@@ -7878,15 +7912,49 @@ USER: "반가워요."
 
             function addLogBlock() {
                 blockIdCounter++;
+                const block = createLogBlockElement(blockIdCounter, `블록 ${blockIdCounter}`);
+                document.getElementById('log-blocks-container').appendChild(block);
+                wireBlockTextarea(block.querySelector('.log-block-input'));
+
+                // Block labels, dividers and every other block-count-derived output are stale
+                // the moment the count changes. deleteBlock already requested a render; adding
+                // did not, so the preview disagreed with the editor until an unrelated later
+                // render happened to catch up. Requested here, after the block and its
+                // listeners are installed, so the renderer sees the finished element.
+                requestLogRender();
+            }
+
+            /**
+             * Replace every block with the given ones (blocks handed over by 컵케익 챗 뷰어). One render at the end, not one per
+             * block: a long chat arrives as hundreds of blocks. Titles and texts are assigned as values, never as markup.
+             * @param {Array<{title: string, text: string}>} blocks
+             */
+            function replaceLogBlocks(blocks) {
                 const container = document.getElementById('log-blocks-container');
+                container.innerHTML = '';
+                blockIdCounter = 0;
+                lastFocusedTextarea = null;
+                for (const { title, text } of blocks) {
+                    blockIdCounter++;
+                    const block = createLogBlockElement(blockIdCounter, title);
+                    const textarea = block.querySelector('.log-block-input');
+                    textarea.value = text;
+                    container.appendChild(block);
+                    wireBlockTextarea(textarea);
+                }
+                requestLogRender();
+            }
+
+            /** One block's markup; the title is set as the input's value so any text is safe. */
+            function createLogBlockElement(id, title) {
                 const block = document.createElement('div');
                 block.className = 'log-block';
-                block.dataset.blockId = blockIdCounter;
+                block.dataset.blockId = id;
                 block.innerHTML = `
                 <div class="log-block-header" onclick="toggleBlock(this)">
                     <div class="log-block-title">
                         <span>📝</span>
-                        <input type="text" value="블록 ${blockIdCounter}" onclick="event.stopPropagation()" onchange="updateBlockTitle(this)">
+                        <input type="text" onclick="event.stopPropagation()" onchange="updateBlockTitle(this)">
                     </div>
                     <div class="log-block-actions">
                         <button class="btn-color-edit" onclick="event.stopPropagation(); openBlockColorPicker(this)" title="블록 색상">🎨</button>
@@ -7901,25 +7969,22 @@ USER: "반가워요."
                     <textarea class="log-block-input" placeholder='AI: "대사를 입력하세요"'></textarea>
                 </div>
             `;
-                container.appendChild(block);
+                const titleInput = block.querySelector('.log-block-title input');
+                titleInput.value = title;
+                // The default value doubles as the attribute so a saved/cloned header shows the same title.
+                titleInput.setAttribute('value', title);
+                return block;
+            }
 
-                // Add live preview event to new block
-                const textarea = block.querySelector('.log-block-input');
+            /** Live preview + focus tracking for a block's textarea. */
+            function wireBlockTextarea(textarea) {
                 textarea.addEventListener('input', () => {
                     clearTimeout(window.inputTimeout);
                     window.inputTimeout = setTimeout(requestLogRender, 300);
                 });
-                // Add focus tracking event
                 textarea.addEventListener('focus', () => {
                     lastFocusedTextarea = textarea;
                 });
-
-                // Block labels, dividers and every other block-count-derived output are stale
-                // the moment the count changes. deleteBlock already requested a render; adding
-                // did not, so the preview disagreed with the editor until an unrelated later
-                // render happened to catch up. Requested here, after the block and its
-                // listeners are installed, so the renderer sees the finished element.
-                requestLogRender();
             }
 
             function deleteBlock(btn) {
@@ -11210,6 +11275,184 @@ USER: "반가워요."
     // paint — instead of on window load, which showed the dark classic editor first on every visit.
     if (typeof document !== 'undefined' && document.body?.classList) applyUiSkin(readStoredSkin(), { persist: false });
 
+    // Receiving blocks from 컵케익 챗 뷰어 (https://chat.miselcupcakelove.com). DOM-free decisions only; the app layer owns the
+    // window messaging and the dialog. Protocol v1 (authority: cupcake-chat-viewer docs/PLAN.md § 8.2):
+    //   1. this page → window.opener (origin CHAT_VIEWER_ORIGIN): {type: ready, version}
+    //   2. viewer → this page: {type: blocks, version, source: {character, chat}, blocks: [{title, text}]}
+    //   3. this page → opener: {type: received, version, count} | {type: cancelled, version}
+
+    const CHAT_VIEWER_ORIGIN = 'https://chat.miselcupcakelove.com';
+    const CHAT_VIEWER_HASH = '#from=cupcake-chat-viewer';
+    const CHAT_VIEWER_PROTOCOL_VERSION = 1;
+    const CHAT_VIEWER_MESSAGES = Object.freeze({
+        ready: 'log-cupcake:ready',
+        blocks: 'cupcake-chat-viewer:blocks',
+        received: 'log-cupcake:received',
+        cancelled: 'log-cupcake:cancelled'
+    });
+    /** Select value meaning "keep the settings startup already applied". */
+    const KEEP_CURRENT_PRESET = -1;
+
+    /** The viewer opens this page with a marker in the hash; nothing else should make it wait for a viewer. */
+    function isChatViewerHandoff(hash) {
+        return hash === CHAT_VIEWER_HASH;
+    }
+
+    function plainString(value) {
+        return typeof value === 'string' ? value.trim() : '';
+    }
+
+    /**
+     * Validate one incoming message. Anything that is not exactly a v1 blocks message from the viewer's origin is refused, so a
+     * stray message from another window can never replace the author's blocks.
+     * @returns {{ok: true, blocks: Array<{title: string, text: string}>, source: {character: string, chat: string}}
+     *          | {ok: false, reason: 'origin'|'shape'|'empty'|'block'}}
+     */
+    function readChatViewerBlocks(origin, data) {
+        if (origin !== CHAT_VIEWER_ORIGIN) return { ok: false, reason: 'origin' };
+        if (!data || typeof data !== 'object' || data.type !== CHAT_VIEWER_MESSAGES.blocks
+            || data.version !== CHAT_VIEWER_PROTOCOL_VERSION) return { ok: false, reason: 'shape' };
+        if (!Array.isArray(data.blocks) || data.blocks.length === 0) return { ok: false, reason: 'empty' };
+        const blocks = [];
+        for (const [index, block] of data.blocks.entries()) {
+            if (!block || typeof block !== 'object' || typeof block.text !== 'string') return { ok: false, reason: 'block' };
+            blocks.push({ title: plainString(block.title) || `블록 ${index + 1}`, text: block.text });
+        }
+        const source = data.source && typeof data.source === 'object' ? data.source : {};
+        return { ok: true, blocks, source: { character: plainString(source.character), chat: plainString(source.chat) } };
+    }
+
+    /**
+     * The dialog's preset choices: first "keep what is applied now" (naming the preset startup applied, when there is one), then
+     * every saved preset in panel order. The default is to keep — startup already applied the last-used preset.
+     * @param {Array<{name?: string}>} presets   saved presets as stored (`logPresets`)
+     * @param {number|null} lastIndex            the remembered preset index, or null
+     */
+    function chatViewerPresetChoices(presets, lastIndex) {
+        const list = Array.isArray(presets) ? presets : [];
+        const current = Number.isInteger(lastIndex) && list[lastIndex] ? presetName(list[lastIndex], lastIndex) : '';
+        return [
+            { value: KEEP_CURRENT_PRESET, label: current ? `지금 설정 그대로 (${current})` : '지금 설정 그대로' },
+            ...list.map((preset, index) => ({ value: index, label: presetName(preset, index) }))
+        ];
+    }
+
+    function presetName(preset, index) {
+        return plainString(preset?.name) || `프리셋 ${index + 1}`;
+    }
+
+    // Receives blocks from 컵케익 챗 뷰어 (owner 2026-12-05: "로그제조기에 연결하기 … 각 블록이 접혀서"). The viewer opens this page
+
+    /** Called once startup has applied the remembered preset, so "keep current settings" really means what is on screen. */
+    function initChatViewerReceiver() {
+        const opener = window.opener;
+        if (!opener || !isChatViewerHandoff(location.hash)) return;
+        let handled = false;
+        const reply = (message) => {
+            try {
+                opener.postMessage({ version: CHAT_VIEWER_PROTOCOL_VERSION, ...message }, CHAT_VIEWER_ORIGIN);
+            } catch {
+                // The viewer tab was closed meanwhile; the blocks are in place either way.
+            }
+        };
+        window.addEventListener('message', async (event) => {
+            if (handled || event.source !== opener) return;
+            const incoming = readChatViewerBlocks(event.origin, event.data);
+            if (!incoming.ok) return;
+            handled = true;
+            // A reload must not wait for a viewer again.
+            history.replaceState(null, '', location.pathname + location.search);
+            const choice = await askForPreset(incoming);
+            if (choice === null) {
+                reply({ type: CHAT_VIEWER_MESSAGES.cancelled });
+                return;
+            }
+            insertBlocks(incoming.blocks, choice);
+            reply({ type: CHAT_VIEWER_MESSAGES.received, count: incoming.blocks.length });
+        });
+        reply({ type: CHAT_VIEWER_MESSAGES.ready });
+    }
+
+    /** Blocks first, so a preset's block colours land on the new blocks; then the preset; then folding on. */
+    function insertBlocks(blocks, presetIndex) {
+        replaceLogBlocks(blocks);
+        if (presetIndex !== KEEP_CURRENT_PRESET) {
+            const preset = readJsonArray('logPresets')[presetIndex];
+            if (preset) {
+                applyPresetData(preset);
+                safeSetItem('lastPresetIndex', presetIndex);
+            }
+        }
+        document.getElementById('block-folding').checked = true;
+        requestLogRender();
+    }
+
+    /**
+     * The preset dialog. Resolves to the chosen preset index (KEEP_CURRENT_PRESET = keep) or null when cancelled.
+     * @param {{blocks: Array<{title: string}>, source: {character: string, chat: string}}} incoming
+     * @returns {Promise<number|null>}
+     */
+    function askForPreset(incoming) {
+        const choices = chatViewerPresetChoices(readJsonArray('logPresets'), readSelectedPresetIndex());
+        const dialog = document.createElement('dialog');
+        dialog.className = 'chat-viewer-import';
+        dialog.setAttribute('aria-labelledby', 'chat-viewer-import-title');
+
+        const title = document.createElement('h3');
+        title.id = 'chat-viewer-import-title';
+        title.textContent = '🧁 챗 뷰어에서 블록이 왔어요';
+        const from = document.createElement('p');
+        from.className = 'chat-viewer-import-source';
+        from.textContent = [incoming.source.character, incoming.source.chat].filter(Boolean).join(' · ');
+        const summary = document.createElement('p');
+        const names = incoming.blocks.slice(0, 3).map(block => block.title).join(' · ');
+        summary.textContent = `블록 ${incoming.blocks.length}개 (${names}${incoming.blocks.length > 3 ? ' …' : ''})`;
+        const note = document.createElement('p');
+        note.className = 'chat-viewer-import-note';
+        note.textContent = '지금 있는 블록은 받은 블록으로 바뀌고, 블록 접기가 켜져요. 캐릭터·이름·정규식·테마는 고른 프리셋을 따라요.';
+
+        const label = document.createElement('label');
+        label.className = 'chat-viewer-import-preset';
+        label.textContent = '프리셋 ';
+        const select = document.createElement('select');
+        for (const choice of choices) {
+            const option = document.createElement('option');
+            option.value = String(choice.value);
+            option.textContent = choice.label;
+            select.appendChild(option);
+        }
+        label.appendChild(select);
+
+        const actions = document.createElement('div');
+        actions.className = 'chat-viewer-import-actions';
+        const insert = document.createElement('button');
+        insert.type = 'button';
+        insert.className = 'btn btn-primary';
+        insert.textContent = '블록 넣기';
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'btn btn-secondary';
+        cancel.textContent = '취소';
+        actions.append(insert, cancel);
+
+        dialog.append(title, ...(from.textContent ? [from] : []), summary, note, label, actions);
+        document.body.appendChild(dialog);
+
+        return new Promise(resolve => {
+            const close = (result) => {
+                dialog.close();
+                dialog.remove();
+                resolve(result);
+            };
+            insert.addEventListener('click', () => close(Number(select.value)));
+            cancel.addEventListener('click', () => close(null));
+            // Esc closes a modal <dialog>: that is a cancel too.
+            dialog.addEventListener('cancel', (event) => { event.preventDefault(); close(null); });
+            dialog.showModal();
+            insert.focus();
+        });
+    }
+
     // ========== Live Preview + Focus Tracking ==========
             // Add event listener to textarea in first block
             document.querySelectorAll('.log-block-input').forEach(textarea => {
@@ -11469,6 +11712,9 @@ AI: 빙그레 웃는다`;
                     importCustomThemes(file);
                     e.target.value = '';
                 });
+
+                // Last: a page opened by 컵케익 챗 뷰어 asks for its blocks only once startup (remembered preset included) is done.
+                initChatViewerReceiver();
             };
 
             // ========== Preset panel functions ==========
