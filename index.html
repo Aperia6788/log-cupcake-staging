@@ -7895,11 +7895,6 @@ USER: "반가워요."
             let blockIdCounter = 1;
             let lastFocusedTextarea = null;
 
-            // This is a setter to initialize the block ID state owned by the blocks module in the presets module.
-            function setBlockIdCounter(value) {
-                blockIdCounter = value;
-            }
-
             // This is a getter for other modules to read the last focus state owned by the blocks module.
             function getLastFocusedTextarea() {
                 return lastFocusedTextarea;
@@ -7925,11 +7920,14 @@ USER: "반가워요."
             }
 
             /**
-             * Replace every block with the given ones (blocks handed over by 컵케익 챗 뷰어). One render at the end, not one per
-             * block: a long chat arrives as hundreds of blocks. Titles and texts are assigned as values, never as markup.
+             * Replace every block with the given ones (blocks handed over by 컵케익 챗 뷰어; the reset's single empty block). One
+             * render at the end, not one per block: a long chat arrives as hundreds of blocks. Titles and texts are assigned as
+             * values, never as markup. `collapsed` closes the editor cards (the same state the header's ▼/▶ toggles), so a long
+             * hand-over arrives as a list of titles rather than hundreds of open text boxes.
              * @param {Array<{title: string, text: string}>} blocks
+             * @param {{collapsed?: boolean}} [options]
              */
-            function replaceLogBlocks(blocks) {
+            function replaceLogBlocks(blocks, { collapsed = false } = {}) {
                 const container = document.getElementById('log-blocks-container');
                 container.innerHTML = '';
                 blockIdCounter = 0;
@@ -7939,6 +7937,10 @@ USER: "반가워요."
                     const block = createLogBlockElement(blockIdCounter, title);
                     const textarea = block.querySelector('.log-block-input');
                     textarea.value = text;
+                    if (collapsed) {
+                        block.querySelector('.log-block-content').classList.add('collapsed');
+                        block.querySelector('.btn-toggle').textContent = '▶';
+                    }
                     container.appendChild(block);
                     wireBlockTextarea(textarea);
                 }
@@ -9938,6 +9940,25 @@ USER: "반가워요."
                 return true;
             }
 
+            /**
+             * Restore a preset's block colours onto the blocks on screen, by position. Shared by a full preset load and by blocks
+             * arriving from 컵케익 챗 뷰어 under "지금 설정 그대로" (the new blocks get the remembered preset's colours, as startup
+             * would have given them). The transition carries one instruction per block on screen, so a saved list that is short or
+             * holds a cleared entry still clears those blocks instead of leaving the previously applied colour on them.
+             */
+            function applyPresetBlockColors(preset) {
+                const blocks = document.querySelectorAll('.log-block');
+                const colorTransition = resolveBlockColorTransition(preset.blockColors, blocks.length);
+                if (!colorTransition.replace) return;
+                colorTransition.colors.forEach((color, i) => {
+                    if (color === null) {
+                        delete blocks[i].dataset.blockColor;
+                    } else {
+                        blocks[i].dataset.blockColor = color;
+                    }
+                });
+            }
+
             function applyPresetData(preset, { persistPresentation = true } = {}) {
                 applyPresentation(preset.presentation, { persist: persistPresentation });
                 // Apply background color
@@ -10084,21 +10105,7 @@ USER: "반가워요."
                 // Load block folding options
                 document.getElementById('block-folding').checked = preset.blockFolding !== false;
 
-                // Restore block color.
-                // The transition carries one instruction per block on screen, so a saved list
-                // that is short or holds a cleared entry still clears those blocks instead of
-                // leaving the previously applied colour on them.
-                const blocks = document.querySelectorAll('.log-block');
-                const colorTransition = resolveBlockColorTransition(preset.blockColors, blocks.length);
-                if (colorTransition.replace) {
-                    colorTransition.colors.forEach((color, i) => {
-                        if (color === null) {
-                            delete blocks[i].dataset.blockColor;
-                        } else {
-                            blocks[i].dataset.blockColor = color;
-                        }
-                    });
-                }
+                applyPresetBlockColors(preset);
 
                 // Load additional characters
                 if (preset.extraCharacters && Array.isArray(preset.extraCharacters)) {
@@ -10310,30 +10317,9 @@ USER: "반가워요."
                 setUploadedImages([]);
                 renderImageList();
 
-                // Initialize log blocks (empty contents, leaving only the first block)
-                const container = document.getElementById('log-blocks-container');
-                container.innerHTML = `
-                <div class="log-block" data-block-id="1">
-                    <div class="log-block-header" onclick="toggleBlock(this)">
-                        <div class="log-block-title">
-                            <span>📝</span>
-                            <input type="text" value="블록 1" onclick="event.stopPropagation()" onchange="updateBlockTitle(this)">
-                        </div>
-                        <div class="log-block-actions">
-                            <button class="btn-color-edit" onclick="event.stopPropagation(); openBlockColorPicker(this)" title="블록 색상">🎨</button>
-                            <button class="btn-popup-edit" onclick="event.stopPropagation(); openPopupEditor(this)" title="팝업 편집">📝</button>
-                            <button class="btn-move" onclick="event.stopPropagation(); moveBlock(this, -1)" title="위로">▲</button>
-                            <button class="btn-move" onclick="event.stopPropagation(); moveBlock(this, 1)" title="아래로">▼</button>
-                            <button class="btn-toggle" title="접기/펼치기">▼</button>
-                            <button class="btn-delete" onclick="event.stopPropagation(); deleteBlock(this)" title="삭제">×</button>
-                        </div>
-                    </div>
-                    <div class="log-block-content">
-                        <textarea class="log-block-input" placeholder="AI: \\"안녕하세요\\"&#10;USER: '생각...'&#10;- 나레이션" oninput="generateLog()"></textarea>
-                    </div>
-                </div>
-            `;
-                setBlockIdCounter(1);
+                // Initialize log blocks (empty contents, leaving only the first block) — through the one block template, so the
+                // reset block has the same live preview and focus tracking as every other block.
+                replaceLogBlocks([{ title: '블록 1', text: '' }]);
 
                 // Initialize regular expression rules
                 document.getElementById('rule-list').innerHTML = '';
@@ -11345,8 +11331,15 @@ USER: "반가워요."
 
     /** Called once startup has applied the remembered preset, so "keep current settings" really means what is on screen. */
     function initChatViewerReceiver() {
+        if (!isChatViewerHandoff(location.hash)) return;
         const opener = window.opener;
-        if (!opener || !isChatViewerHandoff(location.hash)) return;
+        if (!opener) {
+            // Opened by the viewer, but this browser cut the link between the tabs (in-app browsers often do): say so here instead
+            // of showing the page as if nothing had been sent (review r2).
+            history.replaceState(null, '', location.pathname + location.search);
+            showNoOpenerNotice();
+            return;
+        }
         let handled = false;
         const reply = (message) => {
             try {
@@ -11355,6 +11348,12 @@ USER: "반가워요."
                 // The viewer tab was closed meanwhile; the blocks are in place either way.
             }
         };
+        // Leaving the page (reload, close) while the dialog is open is a cancel: the viewer would otherwise keep telling the reader
+        // to confirm a dialog that no longer exists.
+        let dialogOpen = false;
+        window.addEventListener('pagehide', () => {
+            if (dialogOpen) reply({ type: CHAT_VIEWER_MESSAGES.cancelled });
+        });
         window.addEventListener('message', async (event) => {
             if (handled || event.source !== opener) return;
             const incoming = readChatViewerBlocks(event.origin, event.data);
@@ -11362,45 +11361,90 @@ USER: "반가워요."
             handled = true;
             // A reload must not wait for a viewer again.
             history.replaceState(null, '', location.pathname + location.search);
-            const choice = await askForPreset(incoming);
+            // One read of the presets for both the dialog and the insert: the preset applied is the one whose name was chosen, even if
+            // another Log Cupcake tab changes the list while the dialog is open (review r2).
+            const presets = readJsonArray('logPresets');
+            dialogOpen = true;
+            const choice = await askForPreset(incoming, presets);
+            dialogOpen = false;
             if (choice === null) {
                 reply({ type: CHAT_VIEWER_MESSAGES.cancelled });
                 return;
             }
-            insertBlocks(incoming.blocks, choice);
+            insertBlocks(incoming.blocks, choice, presets);
             reply({ type: CHAT_VIEWER_MESSAGES.received, count: incoming.blocks.length });
         });
         reply({ type: CHAT_VIEWER_MESSAGES.ready });
     }
 
-    /** Blocks first, so a preset's block colours land on the new blocks; then the preset; then folding on. */
-    function insertBlocks(blocks, presetIndex) {
-        replaceLogBlocks(blocks);
+    /**
+     * Blocks first, so a preset's block colours land on the new blocks; then the preset; then folding on. An explicit choice is
+     * exactly a panel load (`loadPresetFromPanel`). Keep = what startup put on screen — the dialog is modal and opens right after
+     * startup, so nothing else changed — and the only part of that lost with the old blocks is the remembered preset's block
+     * colours, which go onto the new blocks by position, as startup would have given them. The editor cards arrive closed, so a
+     * long hand-over is a list of titles (인풋 1 · 봇 응답 1 …), each opened with its ▶.
+     * @param {Array<{title: string, text: string}>} blocks
+     * @param {number} presetIndex   KEEP_CURRENT_PRESET or an index into `presets`
+     * @param {Array<object>} presets  the list the dialog offered
+     */
+    function insertBlocks(blocks, presetIndex, presets) {
+        replaceLogBlocks(blocks, { collapsed: true });
         if (presetIndex !== KEEP_CURRENT_PRESET) {
-            const preset = readJsonArray('logPresets')[presetIndex];
+            const preset = presets[presetIndex];
             if (preset) {
                 applyPresetData(preset);
-                safeSetItem('lastPresetIndex', presetIndex);
+                // Remembered by index, like a panel load — only while that index still holds this preset.
+                if (JSON.stringify(readJsonArray('logPresets')[presetIndex]) === JSON.stringify(preset)) safeSetItem('lastPresetIndex', presetIndex);
             }
+        } else {
+            const remembered = readSelectedPresetIndex();
+            if (remembered !== null && presets[remembered]) applyPresetBlockColors(presets[remembered]);
         }
         document.getElementById('block-folding').checked = true;
         requestLogRender();
     }
 
-    /**
-     * The preset dialog. Resolves to the chosen preset index (KEEP_CURRENT_PRESET = keep) or null when cancelled.
-     * @param {{blocks: Array<{title: string}>, source: {character: string, chat: string}}} incoming
-     * @returns {Promise<number|null>}
-     */
-    function askForPreset(incoming) {
-        const choices = chatViewerPresetChoices(readJsonArray('logPresets'), readSelectedPresetIndex());
+    /** An empty dialog in the hand-over style, with its heading. */
+    function createHandoverDialog(heading) {
         const dialog = document.createElement('dialog');
         dialog.className = 'chat-viewer-import';
         dialog.setAttribute('aria-labelledby', 'chat-viewer-import-title');
-
         const title = document.createElement('h3');
         title.id = 'chat-viewer-import-title';
-        title.textContent = '🧁 챗 뷰어에서 블록이 왔어요';
+        title.textContent = heading;
+        dialog.appendChild(title);
+        return dialog;
+    }
+
+    function showNoOpenerNotice() {
+        const dialog = createHandoverDialog('🧁 챗 뷰어와 연결되지 않았어요');
+        const text = document.createElement('p');
+        text.textContent = '이 브라우저가 챗 뷰어 탭과의 연결을 막아서 블록을 받지 못했어요. 앱 안에서 열리는 브라우저(카카오톡 등)에서 자주 생겨요. '
+            + '크롬·사파리 같은 기본 브라우저에서 챗 뷰어를 열고 다시 보내거나, 챗 뷰어의 📋 로그 제조기용 복사를 써 주세요.';
+        const actions = document.createElement('div');
+        actions.className = 'chat-viewer-import-actions';
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'btn btn-primary';
+        close.textContent = '닫기';
+        actions.appendChild(close);
+        dialog.append(text, actions);
+        document.body.appendChild(dialog);
+        const dismiss = () => { dialog.close(); dialog.remove(); };
+        close.addEventListener('click', dismiss);
+        dialog.addEventListener('cancel', (event) => { event.preventDefault(); dismiss(); });
+        dialog.showModal();
+    }
+
+    /**
+     * The preset dialog. Resolves to the chosen preset index (KEEP_CURRENT_PRESET = keep) or null when cancelled.
+     * @param {{blocks: Array<{title: string}>, source: {character: string, chat: string}}} incoming
+     * @param {Array<object>} presets  the saved presets, read once for the dialog and the insert
+     * @returns {Promise<number|null>}
+     */
+    function askForPreset(incoming, presets) {
+        const choices = chatViewerPresetChoices(presets, readSelectedPresetIndex());
+        const dialog = createHandoverDialog('🧁 챗 뷰어에서 블록이 왔어요');
         const from = document.createElement('p');
         from.className = 'chat-viewer-import-source';
         from.textContent = [incoming.source.character, incoming.source.chat].filter(Boolean).join(' · ');
@@ -11409,7 +11453,8 @@ USER: "반가워요."
         summary.textContent = `블록 ${incoming.blocks.length}개 (${names}${incoming.blocks.length > 3 ? ' …' : ''})`;
         const note = document.createElement('p');
         note.className = 'chat-viewer-import-note';
-        note.textContent = '지금 있는 블록은 받은 블록으로 바뀌고, 블록 접기가 켜져요. 캐릭터·이름·정규식·테마는 고른 프리셋을 따라요.';
+        note.textContent = '지금 있는 블록은 받은 블록으로 바뀌고, 블록 접기가 켜져요. 편집 칸도 제목만 보이게 접혀서 들어가요(▶를 누르면 펼쳐져요). '
+            + '캐릭터·이름·정규식·테마는 고른 프리셋을 따라요.';
 
         const label = document.createElement('label');
         label.className = 'chat-viewer-import-preset';
@@ -11435,7 +11480,7 @@ USER: "반가워요."
         cancel.textContent = '취소';
         actions.append(insert, cancel);
 
-        dialog.append(title, ...(from.textContent ? [from] : []), summary, note, label, actions);
+        dialog.append(...(from.textContent ? [from] : []), summary, note, label, actions);
         document.body.appendChild(dialog);
 
         return new Promise(resolve => {
