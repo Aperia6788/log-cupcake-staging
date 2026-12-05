@@ -11264,8 +11264,10 @@ USER: "반가워요."
     // Receiving blocks from 컵케익 챗 뷰어 (https://chat.miselcupcakelove.com). DOM-free decisions only; the app layer owns the
     // window messaging and the dialog. Protocol v1 (authority: cupcake-chat-viewer docs/PLAN.md § 8.2):
     //   1. this page → window.opener (origin CHAT_VIEWER_ORIGIN): {type: ready, version}
-    //   2. viewer → this page: {type: blocks, version, source: {character, chat}, blocks: [{title, text}]}
-    //   3. this page → opener: {type: received, version, count} | {type: cancelled, version}
+    //   2. viewer → this page: {type: blocks, version, id?, source: {character, chat}, blocks: [{title, text}]}
+    //   3. this page → opener: {type: received, version, id, count} | {type: cancelled, version, id}
+    //   `id` (optional string, echoed back) tells the viewer which send a reply belongs to: the cancel sent while this page is left
+    //   arrives there without a source window, so the id is the only thing tying it to its send.
 
     const CHAT_VIEWER_ORIGIN = 'https://chat.miselcupcakelove.com';
     const CHAT_VIEWER_HASH = '#from=cupcake-chat-viewer';
@@ -11291,7 +11293,7 @@ USER: "반가워요."
     /**
      * Validate one incoming message. Anything that is not exactly a v1 blocks message from the viewer's origin is refused, so a
      * stray message from another window can never replace the author's blocks.
-     * @returns {{ok: true, blocks: Array<{title: string, text: string}>, source: {character: string, chat: string}}
+     * @returns {{ok: true, blocks: Array<{title: string, text: string}>, source: {character: string, chat: string}, id: string}
      *          | {ok: false, reason: 'origin'|'shape'|'empty'|'block'}}
      */
     function readChatViewerBlocks(origin, data) {
@@ -11305,7 +11307,10 @@ USER: "반가워요."
             blocks.push({ title: plainString(block.title) || `블록 ${index + 1}`, text: block.text });
         }
         const source = data.source && typeof data.source === 'object' ? data.source : {};
-        return { ok: true, blocks, source: { character: plainString(source.character), chat: plainString(source.chat) } };
+        return {
+            ok: true, blocks, source: { character: plainString(source.character), chat: plainString(source.chat) },
+            id: typeof data.id === 'string' ? data.id : ''
+        };
     }
 
     /**
@@ -11351,14 +11356,17 @@ USER: "반가워요."
         // Leaving the page (reload, close) while the dialog is open is a cancel: the viewer would otherwise keep telling the reader
         // to confirm a dialog that no longer exists.
         let dialogOpen = false;
+        // The send's id, echoed in every answer so the viewer can tell which send it belongs to (protocol note in the core module).
+        let id = '';
         window.addEventListener('pagehide', () => {
-            if (dialogOpen) reply({ type: CHAT_VIEWER_MESSAGES.cancelled });
+            if (dialogOpen) reply({ type: CHAT_VIEWER_MESSAGES.cancelled, id });
         });
         window.addEventListener('message', async (event) => {
             if (handled || event.source !== opener) return;
             const incoming = readChatViewerBlocks(event.origin, event.data);
             if (!incoming.ok) return;
             handled = true;
+            id = incoming.id;
             // A reload must not wait for a viewer again.
             history.replaceState(null, '', location.pathname + location.search);
             // One read of the presets for both the dialog and the insert: the preset applied is the one whose name was chosen, even if
@@ -11368,11 +11376,11 @@ USER: "반가워요."
             const choice = await askForPreset(incoming, presets);
             dialogOpen = false;
             if (choice === null) {
-                reply({ type: CHAT_VIEWER_MESSAGES.cancelled });
+                reply({ type: CHAT_VIEWER_MESSAGES.cancelled, id });
                 return;
             }
             insertBlocks(incoming.blocks, choice, presets);
-            reply({ type: CHAT_VIEWER_MESSAGES.received, count: incoming.blocks.length });
+            reply({ type: CHAT_VIEWER_MESSAGES.received, id, count: incoming.blocks.length });
         });
         reply({ type: CHAT_VIEWER_MESSAGES.ready });
     }
